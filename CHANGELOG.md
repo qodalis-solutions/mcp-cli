@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.6] - 2026-12-03
+
+### Changed
+
+- Bundled plugin guide (`docs/llms-full.txt`) refreshed for web-cli 2.10.0 and the servers' 1.0.0-beta.36: plugin
+  dependencies (`requires`, `optional`, `requiresCapability`, `provides`, the `needs-dependencies` status,
+  `admin plugins deps`) and the Qodalis Console names (`@qodalis/console`, `@qodalis/console-kit`,
+  `addConsoleExtension`, `console:install`, `admin console ...`; the dashboard names keep working as deprecated aliases).
+- README links the Console's repository under its new name, `qodalis-console`.
+
 ## [0.2.5] - 2026-11-06
 
 ### Changed
