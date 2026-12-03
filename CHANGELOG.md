@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.7] - 2026-12-04
+
+### Changed
+
+- Bundled plugin guide (`docs/llms-full.txt`) refreshed for web-cli 2.11.0 and the servers' 1.0.0-beta.38: rich
+  output for server commands (output v2: typed columns, blocks, prompts, actions) and the plugin commands for
+  managing plugins from the terminal.
+- The `create-server-command` prompt points to the output v2 topic and asks for the output method when a command
+  prints tables, statuses, sizes, dates or asks a question.
+
 ## [0.2.6] - 2026-12-03
 
 ### Changed

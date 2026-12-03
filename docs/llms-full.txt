@@ -801,9 +801,9 @@ bootCliModule(module);
 - `bootCliModule(module)` registers the module with the running terminal's module registry; it does nothing outside a browser terminal.
 - UMD bundles must not use Angular decorators; use plain classes.
 
-### Publishing to the plugin marketplace
+### Publishing to the plugin store
 
-The marketplace (`https://plugins.qodalis.com/`, the built-in `pkg` source `qodalis` of kind `marketplace`) indexes plugins from npm, records each version's module API and the SHA-384 of its bundle, and lists a plugin after review. Plugins stay on npm; the marketplace hosts no code.
+The plugin store (`https://plugins.qodalis.com/`, the built-in `pkg` source `qodalis` of kind `marketplace`) indexes plugins from npm, records each version's module API and the SHA-384 of its bundle, and lists a plugin after review. Plugins stay on npm; the plugin store hosts no code.
 
 ```json
 {
@@ -824,13 +824,13 @@ npm publish --access public
 pkg publish @acme/cli-weather    # in a Qodalis terminal: queue it for indexing and review (does not publish to npm)
 pkg search weather               # once listed
 pkg info weather                 # publisher, versions and which fit this CLI, server packages
-pkg add weather                  # short names resolve through the marketplace
+pkg add weather                  # short names resolve through the plugin store
 ```
 
 - The keyword `qodalis-cli-plugin` is how the indexer finds the package; `@qodalis/create-cli-plugin` writes it and the `qodalis` block.
 - `qodalis.apiVersion` is the module API the bundle needs (falls back to the major of the `@qodalis/cli-core` peer range, then 2). The `@qodalis/cli-core` peer range decides which CLIs a version runs on: set it to the oldest core you built against (`^2.8.0`), never `*`. `category`: `tools`, `data`, `games`, `language`, `server` or `other`. `icon` / `screenshots` are package paths or URLs.
 - `pkg add` installs the newest listed version whose API matches the CLI and whose core peer range accepts the running `@qodalis/cli-core`, refuses one that does not (`needs CLI 2.9.0 or newer`) or was flagged/unlisted (naming the newest that works), and refuses a bundle whose SHA-384 differs from the recorded one. The hash is saved (`Package.integrity`) and the bundle is loaded with the `integrity` attribute at every start.
-- A package the marketplace does not list installs by full name with a warning, unless the host set `packageSources.marketplaceOnly: true`. `packageSources.marketplace` takes the base URL of any server implementing the marketplace HTTP API (public endpoints under `<base>api/v1/qcli/marketplace`: `GET /plugins`, `/plugins/{name}`, `/plugins/{name}/versions/{version}`, `/resolve?name=`, `/categories`, `/stats`, `POST /submissions`; documented on the Publishing a plugin page) or `false` (off). When the marketplace does not answer within 4 s, `pkg` prints `Marketplace unreachable, searching npm` and uses npm and the CDNs.
+- A package the plugin store does not list installs by full name with a warning, unless the host set `packageSources.marketplaceOnly: true`. `packageSources.marketplace` takes the base URL of any server implementing the plugin store HTTP API (public endpoints under `<base>api/v1/qcli/marketplace`: `GET /plugins`, `/plugins/{name}`, `/plugins/{name}/versions/{version}`, `/resolve?name=`, `/categories`, `/stats`, `POST /submissions`; documented on the Publishing a plugin page) or `false` (off). When the plugin store does not answer within 4 s, `pkg` prints `Plugin store unreachable, searching npm` and uses npm and the CDNs.
 
 ### Testing with CliTestHarness
 
@@ -887,7 +887,7 @@ pnpm nx lint <name>
 
 - Mark `@qodalis/cli-core` as external in the library build (the scaffolded `tsup.config.ts` does); the IIFE build bundles everything (`noExternal: [/.*/]`).
 - `@qodalis/cli-core` is a dependency; standalone plugins pin `^<scaffolder version>` (all `@qodalis/*` web packages share one version).
-- To be found by `pkg browse` / `pkg search`, keep the `qodalis-cli-plugin` keyword and submit the name with `pkg publish <name>` (see "Publishing to the plugin marketplace").
+- To be found by `pkg browse` / `pkg search`, keep the `qodalis-cli-plugin` keyword and submit the name with `pkg publish <name>` (see "Publishing to the plugin store").
 
 ### Conventions for web plugins
 
@@ -960,6 +960,42 @@ public async Task<ICliStructuredResponse?> HandleStructuredAsync(CliProcessComma
     return builder.Build();
 }
 ```
+
+### Rich output: output v2 (all servers)
+
+Output v2 adds typed table columns, rich text, more blocks, questions (prompts), follow-up actions and live updates to server commands. It is additive: the web CLI asks for it (`outputVersion: 2` in the `/execute` and `/execute/stream` body); a client that does not ask (older terminals, MCP, jobs) gets the same output downgraded to v1 blocks by the server, so write a command once. `GET /capabilities` says `outputVersion: 2` and `prompts: true`. Spec: `docs/superpowers/specs/2026-12-03-server-output-v2-design.md`.
+
+Write it with the output method (Node `handleOutputAsync(command, out, signal)`, Python `async def handle_output(self, command, out)`, .NET `HandleOutputAsync(command, output, ct)` via `ICliOutputCommandProcessor`). It wins over the stream, structured and text methods on every path; returning nothing means exit code 0. Names below are Node (Python snake_case, .NET PascalCase):
+
+```typescript
+async handleOutputAsync(command: CliProcessCommand, out: ICliOutput): Promise<number | void> {
+    out.heading('Jobs', { icon: 'clock' });
+    out.table(jobs, [
+        col.text('Name'),
+        col.status('State', { running: 'success', failed: 'error' }),
+        col.bytes('Size'),
+        col.duration('Took'),
+        col.datetime('Last run'),                  // key: lastRun
+        col.bool('Enabled'),
+        col.tags('Tags'),
+    ], { page, total, rowCommand: (job) => `jobs show ${job.name}`, interactive: true });
+    out.actions([{ label: 'Restart', command: 'admin restart' }, { label: 'Logs', command: 'server logs' }]);
+
+    if (!(await out.confirm('Delete 14 runs?', { default: false, flag: 'yes' }))) return 1;
+    const bar = out.progress('Deleting', { total: 14 });
+    for (let i = 1; i <= 14; i++) bar.update(i);
+    bar.done('Deleted 14 runs');
+}
+```
+
+- Blocks besides v1's `text`, `table`, `list`, `json`, `key-value`: `heading` (`level` 1 or 2, `icon`), `panel` (titled box of other blocks, `tone`), `badges`, `tree`, `progress` (spinner without a value, bar with `value`/`total`, `done: true` ends it), `code` (`language`, `title`; highlighted), `diff` (unified diff), `chart` (`sparkline` of `values` or `bar` of `items`, `unit`), `callout` (`tip`, `info`, `warning`, `danger`, `success`), `link`, `actions`. Every block may carry an `id`; writing a block with the same id again replaces it (`out.update(id, block)`).
+- Rich text: `out.rich([span('2', { bold: true }), span(' failed', { tone: 'error' })])`. Span fields: `tone` (`success`, `error`, `warning`, `info`, `muted`, `accent`), `bold`, `dim`, `italic`, `underline`, `code`, `link` (URL), `command`, `icon`. Icons: `check`, `cross`, `warn`, `info`, `dot`, `arrow`, `folder`, `file`, `db`, `user`, `clock`, `lock`, `key`, `plug`, `server`, `star`, `play`, `pause`, `stop`, `refresh` (the terminal can draw them in ASCII: `CliOptions.asciiIcons`). The terminal shows escape sequences in any string as text, so color only with tones.
+- Typed columns: rows hold raw values, the terminal formats them. `number` (grouped in the user's language), `bytes` (`1.5 MB`), `duration` in milliseconds (`5m 3s`), `datetime` ISO 8601 (`3 minutes ago`, a date after 30 days; `--absolute` shows dates), `bool` (✓/✗), `status` (a colored dot from `tones`), `link` (URL or `{ text, url }`), `code`, `tags` (string array), `text`. Numbers, bytes and durations align right. `null` is an empty cell. Without a key a column reads `title` in camelCase (`'Last run'` -> `lastRun`). Downgraded tables have the same cells as plain text (`1.0 MB`, `yes`, `a, b`).
+- A table wider than the terminal first has its longest text columns cut with `…`. Under 60 columns, or when it still does not fit, it is printed as cards: the first column as the title, then `title: value` lines.
+- `rowCommand` (`rowCommands` on the wire): the command that opens each row. Up to 20 rows are numbered; `interactive: true` opens a full-screen pager in an interactive terminal (arrows, `n`/`p` run the command again with `--skip` for the next page, `/` filters, `s` sorts, Enter runs the row's command, `q` prints the page).
+- `actions`: printed as `1 Restart · 2 Logs`. Right after the command ends, typing only a number runs that action (and numbered rows share the numbering); the offer ends with the next command line.
+- Prompts: `confirm(message, { default, flag })`, `select(message, options, { default })`, `multiSelect`, `input(message, { default, placeholder })`, `password(message)`. Only on `/execute/stream` when the terminal sent `interactive: true` (typed at the prompt: not piped, redirected, in a script or `$(...)`). The server sends `event: prompt` with `{ streamId, id, kind, message, default?, options?, placeholder? }`; the terminal asks and posts `{ streamId, id, value }` or `{ streamId, id, cancelled: true }` (Esc, Ctrl+C) to `POST <base>/execute/stream/answer`. A cancelled or timed-out confirm is `false`, other kinds `undefined`/`None`/`null`. `--yes` (the confirm's `flag`) answers `true` without asking. Not interactive: the `default`, or without one `CliPromptUnavailableError` (exit code 1, "This command needs an answer (..). Run it in an interactive terminal, or pass --yes"). Give destructive confirms a flag so scripts can run them. The server keeps prompts in memory: behind a load balancer, use sticky sessions.
+- Live updates on `/execute/stream`: a block re-sent with its id is redrawn in place while it is the last output, else printed again below; running progress stays at the bottom until `done`. `/execute` returns only the last version of each id; v1 clients get the first version and progress only when done.
 
 ### Help for server commands (all servers)
 
@@ -1798,7 +1834,7 @@ The Console's Logs page reads `GET /api/v1/qcli/logs?level=&search=&service=&fro
 
 ### Plugin dependencies
 
-A server plugin declares the plugins (or capabilities) it needs. The server loads them first, and a plugin whose dependencies are missing is not loaded (it does not fail at runtime). The marketplace installer installs a plugin's dependencies with it and protects the plugins that need them. The contract is the same on the Node, Python and .NET servers.
+A server plugin declares the plugins (or capabilities) it needs. The server loads them first, and a plugin whose dependencies are missing is not loaded (it does not fail at runtime). The plugin store installer installs a plugin's dependencies with it and protects the plugins that need them. The contract is the same on the Node, Python and .NET servers.
 
 **Declaring.** Four fields:
 
@@ -1809,9 +1845,9 @@ A server plugin declares the plugins (or capabilities) it needs. The server load
 | `requiresCapability` | Capability names. Hard: any loaded plugin that provides one satisfies it |
 | `provides` | Capabilities the plugin provides (its own id is always provided) |
 
-Keys are marketplace ids (`users`, `data-explorer-postgres`). A capability matches `^[a-z0-9][a-z0-9._-]{0,63}$` (`messaging.email`) and is, by convention, the name of the service the provider shares. The range `before:<range>` (`before:*`) means the plugin extends the other one and loads **before** it (`users-postgres` gives `users` its stores); presence and version are checked the same way. An invalid declaration (bad id or capability, an unreadable range, a plugin requiring itself) never throws: the dependency is `invalid`.
+Keys are plugin store ids (`users`, `data-explorer-postgres`). A capability matches `^[a-z0-9][a-z0-9._-]{0,63}$` (`messaging.email`) and is, by convention, the name of the service the provider shares. The range `before:<range>` (`before:*`) means the plugin extends the other one and loads **before** it (`users-postgres` gives `users` its stores); presence and version are checked the same way. An invalid declaration (bad id or capability, an unreadable range, a plugin requiring itself) never throws: the dependency is `invalid`.
 
-Node: in the `qodalis` block of `package.json` (what the marketplace indexes) and/or the entry's `plugin`; a field on the entry wins.
+Node: in the `qodalis` block of `package.json` (what the plugin store indexes) and/or the entry's `plugin`; a field on the entry wins.
 
 ```ts
 export const plugin: CliPluginEntryInfo = {
@@ -1828,7 +1864,7 @@ export const plugin: CliPluginEntryInfo = {
 "qodalis": { "kind": "server", "plugin": "store", "entry": "./dist/plugin.js", "requires": { "contacts": ">=1.2" } }
 ```
 
-Python: the same fields in snake_case on the entry module's `plugin` (`CliPluginEntryInfo`); in JSON and on the wire they stay camelCase (`requiresCapability`). The marketplace reads them from the plugin's Node package and the installer copies them into `installed.json`; a field on the entry wins over the record's.
+Python: the same fields in snake_case on the entry module's `plugin` (`CliPluginEntryInfo`); in JSON and on the wire they stay camelCase (`requiresCapability`). The plugin store reads them from the plugin's Node package and the installer copies them into `installed.json`; a field on the entry wins over the record's.
 
 ```python
 plugin = CliPluginEntryInfo(
@@ -1841,7 +1877,7 @@ plugin = CliPluginEntryInfo(
 )
 ```
 
-.NET: four default-implemented, nullable properties of `ICliPluginEntry` (null: none), so an entry declares only what it needs: `Requires` and `Optional` are `IReadOnlyDictionary<string, string>?`, `RequiresCapability` and `Provides` are `IReadOnlyList<string>?`. In JSON, `before:*` can also be written `{ "range": "*", "order": "before" }`. A plugin installed from the marketplace also has the declarations of its version record (copied to `installed.json`); a property of its entry wins.
+.NET: four default-implemented, nullable properties of `ICliPluginEntry` (null: none), so an entry declares only what it needs: `Requires` and `Optional` are `IReadOnlyDictionary<string, string>?`, `RequiresCapability` and `Provides` are `IReadOnlyList<string>?`. In JSON, `before:*` can also be written `{ "range": "*", "order": "before" }`. A plugin installed from the plugin store also has the declarations of its version record (copied to `installed.json`); a property of its entry wins.
 
 ```csharp
 [assembly: CliPlugin(typeof(StorePluginEntry), Id = "store")]
@@ -1889,9 +1925,9 @@ if (context.plugin?.('search')?.status === 'loaded') { /* use the optional plugi
 
 Python: `context.provide("contacts", store)` and `info = context.plugin("search")` (`if info and info.status == "loaded"`). .NET: `context.Provide("contacts", store)` and `context.Plugin("search")?.Status == "loaded"` (the shared services are also `builder.PluginServices` and `CliPluginServices`).
 
-**Installing.** The admin plugin's server marketplace (`/api/v1/qcli/server/marketplace`) reads the four fields from the marketplace's version records (an older marketplace without them: no dependencies).
+**Installing.** The admin plugin's server plugin store (`/api/v1/qcli/server/marketplace`) reads the four fields from the plugin store's version records (an older plugin store without them: no dependencies).
 
-- `install` installs what the plugin requires first (dependencies before dependents, each with its integrity checked, marked `auto: true`), then the plugin. `--no-deps` (REST: `dependencies: false`) installs it alone; it then shows `needs-dependencies`. A capability nobody present provides is never installed automatically: the conflict names the marketplace's providers.
+- `install` installs what the plugin requires first (dependencies before dependents, each with its integrity checked, marked `auto: true`), then the plugin. `--no-deps` (REST: `dependencies: false`) installs it alone; it then shows `needs-dependencies`. A capability nobody present provides is never installed automatically: the conflict names the plugin store's providers.
 - `update` installs what the new version requires and refuses when an installed plugin requires a range the new version leaves (`breaks-dependents`).
 - `remove` refuses while installed or loaded plugins require the plugin, or a capability only it provides (`has-dependents`).
 - `--force` (REST: `force=true`) overrides the update and remove protection.
@@ -1936,7 +1972,7 @@ The admin plugin serves the Qodalis Console ("the Console", the servers' admin U
 | API tokens (`/x/tokens`) | users | none |
 | Account (`/x/account`, in the account menu: profile, password, permissions) | users | none |
 
-- Renamed from "the dashboard" (the Console). The old names keep working as deprecated aliases: packages `@qodalis/cli-server-dashboard`, `@qodalis/cli-server-dashboard-kit`, `@qodalis/cli-dashboard-module-<id>`; `addDashboardExtension` / `add_dashboard_extension` / `AddDashboardExtension` and the other `*Dashboard*` identifiers (`setDashboardModuleDir`, `setUsersDashboardDir`, `CliDashboardExtension`, ...); the permission `dashboard:install` (equivalent to `console:install`); `admin dashboard ...` (now `admin console ...`) and the `dashboard` command alias; the routes `/api/v1/qcli/dashboard/*`; manifest `qodalis.kind: "dashboard"` and keyword `qodalis-dashboard-plugin` (now `"console"` and `qodalis-console-plugin`). Marketplace Console plugins install with `admin console install <name>`; `pkg add` of one says so.
+- Renamed from "the dashboard" (the Console). The old names keep working as deprecated aliases: packages `@qodalis/cli-server-dashboard`, `@qodalis/cli-server-dashboard-kit`, `@qodalis/cli-dashboard-module-<id>`; `addDashboardExtension` / `add_dashboard_extension` / `AddDashboardExtension` and the other `*Dashboard*` identifiers (`setDashboardModuleDir`, `setUsersDashboardDir`, `CliDashboardExtension`, ...); the permission `dashboard:install` (equivalent to `console:install`); `admin dashboard ...` (now `admin console ...`) and the `dashboard` command alias; the routes `/api/v1/qcli/dashboard/*`; manifest `qodalis.kind: "dashboard"` and keyword `qodalis-dashboard-plugin` (now `"console"` and `qodalis-console-plugin`). Plugin store Console plugins install with `admin console install <name>`; `pkg add` of one says so.
 - Sign-in: with the users plugin, the user's own account and `admin:access`; without it, the admin plugin's single account. With an auth adapter (the host signs users in, `GET /api/v1/qcli/auth/mode` answers `external`) the Console links to the host's sign-in and takes its `#token=`; the Users and Account pages then only show (no password forms, no edits), as with read-only user and group stores. A login answer with `mustChangePassword: true` asks for a new password (`PUT /api/v1/qcli/users/<name>/password` with `currentPassword`) before the Console opens.
 - Another build of a page, or none: Node `builder.setConsoleModuleDir('filesystem' | 'data-explorer', dir | false)` and the plugins' own options (`setUsersConsoleDir(false)`, ...); .NET `cli.ConfigureConsoleModule(id, fileProvider | null)`; Python `CliServerOptions(console_pages={"filesystem": dir | False})` and the plugins' options (`set_users_console_dir(False)`).
 - Your own page: register a Console extension and serve its ES module. Node `builder.addConsoleExtension({ id, title, titles, icon, group, order, permission, entry, styles, widgets, search })`, .NET `cli.AddConsoleExtension(new CliConsoleExtension { Id = ..., Entry = ... })`, Python `builder.add_console_extension({...})`; listed by `GET /api/v1/qcli/console/extensions` (`/api/v1/qcli/dashboard/extensions` still answers). `group` is a sidebar section (`overview`, `operations`, `data`, `access`, `system`, the default) or `account` (the account menu); `permission` hides the page from users without it; `widgets: ["overview"]` lets the module add Overview cards (`stat`, `half`, `full`) and attention items, `["palette"]` command palette entries; `search: "/?q="` adds "Search <title> for …" to the palette. The page is mounted at `/x/<id>` with the Console's context (user, permissions, theme, language, routing, `fetch` with the session, notices, confirm dialog, server events).
@@ -1973,12 +2009,14 @@ The server's settings are read and changed through **config providers** register
 
 ### Plugin commands (all servers)
 
+Plugins are fully managed from the terminal: everything the Console's plugin pages do has a command (`admin plugins ...`, `admin console ...`, `admin updates`, `config` for settings, `admin restart`). A plugin that adds a Console page or REST endpoints should also register a command group for the same operations, with the same permission checks, `--json` for scripts, and a confirm (flag `yes`) on destructive ones. Commands that change or remove something ask first; a script, MCP or an older client passes `--yes`.
+
 Every server plugin can be used from the terminal, either through **server-side commands** (processors of the plugin, the same on Node, .NET and Python, run on the server with `commands:execute` plus their permission, checked along the command chain) or through a **web-cli package** that calls the plugin's REST API. The full list with every flag is on the docs site's "Server plugin commands" page (`/docs/server-plugin-commands`).
 
 | Plugin | Commands | Permission | Runs |
 |---|---|---|---|
 | core config | `config list\|get\|set\|reset` | `config:read`, `config:write` for set/reset | server |
-| admin | `admin status [--history] [--minutes 1-1440] [--json]`, `admin plugins [list] \| enable <id> \| disable <id>`, `admin clients`, `admin logs [--level] [--search] [--service] [--since] [-n 1-1000]` | `admin:access`; `admin logs` also `logs:read` | server |
+| admin | `admin status [--history] [--minutes 1-1440] [--json]`, `admin plugins [list] \| show <id> \| enable <id> \| disable <id> \| deps [id] \| search [query] \| info <name> \| installed \| install\|update\|remove <name> [--dry-run] [--yes]`, `admin updates [check]`, `admin console list\|search\|info\|config\|install\|update\|remove`, `admin restart [status] [--yes]`, `admin clients`, `admin logs [--level] [--search] [--service] [--since] [-n 1-1000]` | `admin:access`; `admin logs` also `logs:read` | server |
 | admin (live logs) | `server logs [--level] [--pattern] [--file]` | `logs:read` | `@qodalis/cli-server-logs` |
 | audit | `audit`, `audit clear`, `last [user]` | `audit:read`, `audit:clear` | `@qodalis/cli-users` |
 | aws | `aws configure\|status\|s3\|ec2\|lambda\|cloudwatch\|sns\|sqs\|iam\|dynamodb\|ecs ...` | `aws:read` on every command; also `aws:write` on `aws configure set`, `s3 cp/rm/mb/rb`, `ec2 start/stop/reboot`, `lambda invoke`, `sqs send/purge`, `sns publish` | server |
@@ -2090,7 +2128,7 @@ describe('dice', () => {
 ```bash
 npx tsup                      # dist/public-api.{js,mjs,d.ts} + dist/umd/index.global.js
 npm publish --access public   # then in any Qodalis terminal: pkg add @qodalis/cli-dice
-                              # (pkg publish @qodalis/cli-dice lists it in the plugin marketplace after review)
+                              # (pkg publish @qodalis/cli-dice lists it in the plugin store after review)
 ```
 
 ```tsx
