@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.8] - 2026-12-04
+
+### Changed
+
+- Bundled plugin guide (`docs/llms-full.txt`) refreshed for web-cli 2.12.0 and the servers' 1.0.0-beta.39: the Docker
+  plugin (containers, images, compose, an exec session from the web terminal) and the `session` block of output v2.
+
 ## [0.2.7] - 2026-12-04
 
 ### Changed
