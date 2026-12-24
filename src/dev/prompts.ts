@@ -99,8 +99,8 @@ const webPlugin = (
     const name = required(args, 'name');
     const description = required(args, 'description');
     const scaffold = ctx.canScaffold
-        ? `Call \`qcli_scaffold_plugin\` with { "name": "${name}", "description": "${description}" } (add "directory" if the plugin should not go in the current project). Inside a web-cli checkout it creates packages/plugins/${name}; elsewhere a standalone qodalis-cli-${name} project. Read the files it reports.`
-        : `qcli_scaffold_plugin is not available in this session (read-only or filtered). Ask the user to run \`npx -y @qodalis/create-cli-plugin@latest --name ${name} --description "${description}"\` and continue once it has created the project.`;
+        ? `Call \`qcli_scaffold_plugin\` with { "name": "${name}", "description": "${description}" } (it runs \`npx qodalis init\`; add "directory" if the plugin should not go in the current project, "scope" or "package" for a plugin to publish outside @qodalis). Inside a web-cli checkout it creates packages/plugins/${name}; elsewhere a standalone qodalis-cli-${name} project. Read the files it reports.`
+        : `qcli_scaffold_plugin is not available in this session (read-only or filtered). Ask the user to run \`npx -y qodalis@latest init ${name} --description "${description}"\` (\`qd init ${name}\` once qd is installed) and continue once it has created the project.`;
     return {
         description: `Create the "${name}" web CLI plugin`,
         ...message(
@@ -146,7 +146,7 @@ const serverCommand = (args: Record<string, string> | undefined): GetPromptResul
                 'Steps (use the qcli_* tools instead of guessing APIs):',
                 '',
                 `1. Read the guide: \`qcli_docs_read\` with "${lang.docs}: minimal server processor" and "${lang.docs}: parameters, sub-commands and modules" (and "Recipe: a server command used from the browser terminal"). For a command that prints tables, statuses, sizes, dates or asks a question, also read "Rich output: output v2 (all servers)" and write the output method (typed columns, headings, callouts, confirm) instead of formatting strings; \`qcli_docs_search\` "${lang.docs} structured output", "${lang.docs} permissions" or "${lang.docs} testing" when you need them. If a topic is not found, \`qcli_docs_read\` lists the available ones.`,
-                '2. Find where the server is configured in this project (the createCliServer / AddCli / create_cli_server call) and how existing processors are organised; follow the same layout and naming.',
+                '2. Find where the server is configured in this project (the createCliServer / AddCli / create_cli_server call) and how existing processors are organised; follow the same layout and naming. For a separate, publishable server plugin project use `qcli_scaffold_plugin` with kind "server" and a platform (it runs `npx qodalis init --kind server`).',
                 `3. Create a processor class deriving from ${lang.base}: set command = "${command}", a description, parameters (name, type, required, description) and the version; implement ${lang.handler}. Use sub-processors for sub-commands.`,
                 `4. ${lang.register.charAt(0).toUpperCase()}${lang.register.slice(1)}.`,
                 `5. Add tests for the processor alongside the existing ones and run ${lang.test}; fix every failure.`,

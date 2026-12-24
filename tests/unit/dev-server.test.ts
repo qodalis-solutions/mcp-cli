@@ -140,9 +140,7 @@ describe('developer mode (no QCLI_URL)', () => {
         expect(ok.isError).toBeFalsy();
         expect(runner).toHaveBeenCalledOnce();
         expect(runner.mock.calls[0]![1]).toContain('--name');
-        expect(
-            p.logs.some((l) => l.startsWith('scaffold: npx -y @qodalis/create-cli-plugin@latest')),
-        ).toBe(true);
+        expect(p.logs.some((l) => l.startsWith('scaffold: npx -y qodalis@latest init'))).toBe(true);
     });
 
     it('serves the prompts', async () => {

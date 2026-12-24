@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
+    qodalisMissing,
     detectMonorepo,
     listFiles,
     planScaffold,
@@ -21,7 +22,10 @@ describe('planScaffold', () => {
         expect(plan).toEqual({
             args: [
                 '-y',
-                '@qodalis/create-cli-plugin@latest',
+                'qodalis@latest',
+                'init',
+                '--kind',
+                'web',
                 '--name',
                 'weather',
                 '--processor-name',
@@ -30,6 +34,17 @@ describe('planScaffold', () => {
                 'Weather forecasts',
             ],
             cwd: dir,
+            kind: 'web',
+            legacyArgs: [
+                '-y',
+                '@qodalis/create-cli-plugin@latest',
+                '--name',
+                'weather',
+                '--processor-name',
+                'Weather',
+                '--description',
+                'Weather forecasts',
+            ],
             monorepo: undefined,
             name: 'weather',
             processorName: 'Weather',
@@ -37,13 +52,89 @@ describe('planScaffold', () => {
         });
         expect(planScaffold({ name: 'json-tools', processorName: 'Json' }, dir).args).toEqual([
             '-y',
-            '@qodalis/create-cli-plugin@latest',
+            'qodalis@latest',
+            'init',
+            '--kind',
+            'web',
             '--name',
             'json-tools',
             '--processor-name',
             'Json',
         ]);
         expect(planScaffold({ name: 'json-tools' }, dir).processorName).toBe('JsonTools');
+    });
+
+    it('maps kind, scope, package and platform to qd init flags', () => {
+        const dir = tempDir();
+        expect(planScaffold({ name: 'weather', scope: '@acme' }, dir).args).toEqual([
+            '-y',
+            'qodalis@latest',
+            'init',
+            '--kind',
+            'web',
+            '--name',
+            'weather',
+            '--processor-name',
+            'Weather',
+            '--scope',
+            '@acme',
+        ]);
+        const pkg = planScaffold({ name: 'weather', package: '@acme/cli-weather' }, dir);
+        expect(pkg.args.slice(-2)).toEqual(['--package', '@acme/cli-weather']);
+        expect(pkg.legacyArgs).toBeUndefined();
+        const server = planScaffold(
+            { description: 'Dice', kind: 'server', name: 'dice', platform: ['node', 'python'] },
+            dir,
+        );
+        expect(server.args).toEqual([
+            '-y',
+            'qodalis@latest',
+            'init',
+            '--kind',
+            'server',
+            '--name',
+            'dice',
+            '--description',
+            'Dice',
+            '--platform',
+            'node,python',
+        ]);
+        expect(server.legacyArgs).toBeUndefined();
+        expect(server.target).toBeUndefined();
+        expect(
+            planScaffold({ kind: 'server', name: 'dice', platform: 'node, dotnet' }, dir).args,
+        ).toContain('node,dotnet');
+        const consolePlugin = planScaffold({ kind: 'console', name: 'stats' }, dir);
+        expect(consolePlugin.args).toEqual([
+            '-y',
+            'qodalis@latest',
+            'init',
+            '--kind',
+            'console',
+            '--name',
+            'stats',
+        ]);
+    });
+
+    it('rejects inputs that do not fit the kind', () => {
+        const dir = tempDir();
+        expect(() => planScaffold({ kind: 'mobile', name: 'a' }, dir)).toThrow(/Invalid kind/);
+        expect(() => planScaffold({ kind: 'server', name: 'a', platform: 'go' }, dir)).toThrow(
+            /Invalid platform/,
+        );
+        expect(() => planScaffold({ name: 'a', platform: 'node' }, dir)).toThrow(/server" only/);
+        expect(() => planScaffold({ kind: 'server', name: 'a', processorName: 'A' }, dir)).toThrow(
+            /web" only/,
+        );
+        expect(() => planScaffold({ name: 'a', scope: 'Bad Scope' }, dir)).toThrow(/Invalid scope/);
+        expect(() => planScaffold({ name: 'a', package: 'x y' }, dir)).toThrow(/Invalid package/);
+        const root = tempDir();
+        mkdirSync(path.join(root, 'packages', 'plugins'), { recursive: true });
+        writeFileSync(
+            path.join(root, 'pnpm-workspace.yaml'),
+            "packages:\n  - 'packages/plugins/*'\n",
+        );
+        expect(() => planScaffold({ name: 'a', scope: 'acme' }, root)).toThrow(/monorepo/);
     });
 
     it.each([
@@ -122,6 +213,176 @@ describe('scaffoldPlugin', () => {
         expect(result.text).toContain('class CliWeatherCommandProcessor');
         expect(result.text).toContain('npx tsup');
         expect(result.text.endsWith('Done!')).toBe(true);
+    });
+
+    it('falls back to create-cli-plugin when qodalis cannot be resolved', async () => {
+        const dir = tempDir();
+        const plan = planScaffold({ name: 'weather' }, dir);
+        const runner = vi.fn<Runner>(async (_c, args, options) => {
+            if (args.includes('qodalis@latest')) {
+                return {
+                    code: 1,
+                    output: 'npm error code E404\nnpm error 404 Not Found - GET https://registry.npmjs.org/qodalis',
+                    timedOut: false,
+                };
+            }
+            mkdirSync(path.join(options.cwd, 'qodalis-cli-weather'), { recursive: true });
+            writeFileSync(path.join(options.cwd, 'qodalis-cli-weather', 'package.json'), '{}');
+            return { code: 0, output: 'Done!', timedOut: false };
+        });
+        const result = await scaffoldPlugin(plan, { runner });
+        expect(runner).toHaveBeenCalledTimes(2);
+        expect(runner.mock.calls[1]![1]).toEqual(plan.legacyArgs);
+        expect(result.isError).toBe(false);
+        expect(result.text).toContain('not resolvable from npm');
+        expect(result.text).toContain('@qodalis/create-cli-plugin@latest --name weather');
+    });
+
+    it('does not fall back for other failures, and errors for console and server', async () => {
+        const dir = tempDir();
+        const webPlan = planScaffold({ name: 'weather' }, dir);
+        const boom = vi.fn<Runner>(async () => ({ code: 1, output: 'EACCES', timedOut: false }));
+        expect((await scaffoldPlugin(webPlan, { runner: boom })).isError).toBe(true);
+        expect(boom).toHaveBeenCalledOnce();
+        const missing = vi.fn<Runner>(async () => ({
+            code: 1,
+            output: 'npm error 404 Not Found - GET https://registry.npmjs.org/qodalis - Not found',
+            timedOut: false,
+        }));
+        for (const kind of ['console', 'server']) {
+            const result = await scaffoldPlugin(planScaffold({ kind, name: 'x' }, dir), {
+                runner: missing,
+            });
+            expect(result.isError).toBe(true);
+            expect(result.text).toMatch(
+                /needs the `qodalis` package.*could not be resolved from npm/,
+            );
+        }
+        expect(missing).toHaveBeenCalledTimes(2);
+    });
+
+    it('matches only a 404 for the qodalis package itself', () => {
+        expect(
+            qodalisMissing(
+                'npm error 404 Not Found - GET https://registry.npmjs.org/qodalis - Not found',
+            ),
+        ).toBe(true);
+        expect(qodalisMissing("npm error 404  'qodalis@latest' is not in this registry.")).toBe(
+            true,
+        );
+        for (const output of [
+            'npm error 404 Not Found - GET https://registry.npmjs.org/@qodalis%2fconsole-kit - Not found',
+            'npm error 404 Not Found - GET https://registry.npmjs.org/@qodalis/cli-core - Not found',
+            'npm error 404 Not Found - GET https://registry.npmjs.org/qodalis-extra - Not found',
+            'npm error 404 Not Found - GET https://registry.npmjs.org/left-pad (qodalis init)',
+            'E404 while installing for qodalis',
+        ]) {
+            expect(qodalisMissing(output), output).toBe(false);
+        }
+    });
+
+    it('does not fall back when qd already created the folder (a 404 inside its own install)', async () => {
+        const dir = tempDir();
+        const plan = planScaffold({ name: 'weather' }, dir);
+        const runner = vi.fn<Runner>(async (_c, _a, options) => {
+            mkdirSync(path.join(options.cwd, 'qodalis-cli-weather'), { recursive: true });
+            return {
+                code: 1,
+                output: 'npm error 404 Not Found - GET https://registry.npmjs.org/qodalis - Not found',
+                timedOut: false,
+            };
+        });
+        const result = await scaffoldPlugin(plan, { runner });
+        expect(runner).toHaveBeenCalledOnce();
+        expect(result.isError).toBe(true);
+        expect(result.text).not.toContain('not resolvable from npm');
+    });
+
+    it('passes scope, package, title and icon for console and server plugins', () => {
+        const dir = tempDir();
+        const c = planScaffold(
+            { kind: 'console', name: 'kanban', scope: 'acme', title: 'Kanban board', icon: '📋' },
+            dir,
+        );
+        expect(c.args).toEqual(
+            expect.arrayContaining(['--scope', 'acme', '--title', 'Kanban board', '--icon', '📋']),
+        );
+        const s = planScaffold(
+            {
+                kind: 'server',
+                name: 'kanban',
+                package: '@acme/server-plugin-kanban',
+                platform: ['python'],
+            },
+            dir,
+        );
+        expect(s.args).toEqual(
+            expect.arrayContaining([
+                '--package',
+                '@acme/server-plugin-kanban',
+                '--platform',
+                'python',
+            ]),
+        );
+        expect(() => planScaffold({ name: 'x', title: 'T' }, dir)).toThrow(
+            /console" and "server" only/,
+        );
+        expect(() => planScaffold({ kind: 'console', name: 'x', icon: 'two words' }, dir)).toThrow(
+            /icon/,
+        );
+        expect(() => planScaffold({ kind: 'console', name: 'x', title: 'a"b' }, dir)).toThrow(
+            /title/,
+        );
+    });
+
+    it('rejects % in arguments on Windows', () => {
+        const dir = tempDir();
+        const original = Object.getOwnPropertyDescriptor(process, 'platform')!;
+        Object.defineProperty(process, 'platform', { value: 'win32' });
+        try {
+            expect(() => planScaffold({ name: 'x', description: 'uses %PATH%' }, dir)).toThrow(/%/);
+            expect(() => planScaffold({ name: 'x', description: 'fine' }, dir)).not.toThrow();
+        } finally {
+            Object.defineProperty(process, 'platform', original);
+        }
+    });
+
+    it('reports the folders a server plugin scaffold created', async () => {
+        const dir = tempDir();
+        const plan = planScaffold({ kind: 'server', name: 'dice', platform: 'node' }, dir);
+        const runner: Runner = async (_c, _a, options) => {
+            mkdirSync(path.join(options.cwd, 'dice-node'), { recursive: true });
+            writeFileSync(path.join(options.cwd, 'dice-node', 'package.json'), '{}');
+            return { code: 0, output: 'Done!', timedOut: false };
+        };
+        const result = await scaffoldPlugin(plan, { runner });
+        expect(result.isError).toBe(false);
+        expect(result.text).toContain('- dice-node/package.json');
+    });
+
+    it('treats a failed dependency install after scaffolding as a warning', async () => {
+        const dir = tempDir();
+        const plan = planScaffold({ kind: 'console', name: 'board' }, dir);
+        const runner: Runner = async (_c, _a, options) => {
+            mkdirSync(path.join(options.cwd, 'board-qodalis-console'), { recursive: true });
+            writeFileSync(path.join(options.cwd, 'board-qodalis-console', 'package.json'), '{}');
+            return {
+                code: 1,
+                output: 'qd error EINSTALL: pnpm install failed (exit 1)',
+                timedOut: false,
+            };
+        };
+        const result = await scaffoldPlugin(plan, { runner });
+        expect(result.isError).toBe(false);
+        expect(result.text).toContain('could not install its dependencies');
+        expect(result.text).toContain('- board-qodalis-console/package.json');
+        const nothing = await scaffoldPlugin(
+            planScaffold({ kind: 'console', name: 'x' }, tempDir()),
+            {
+                runner: async () => ({ code: 1, output: 'EINSTALL', timedOut: false }),
+            },
+        );
+        expect(nothing.isError).toBe(true);
     });
 
     it('reports failures and timeouts with the output tail', async () => {
