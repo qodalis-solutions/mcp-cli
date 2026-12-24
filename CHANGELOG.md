@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [0.3.0] - 2026-12-24
+
+### Changed
+
+- `qcli_scaffold_plugin` runs `npx qodalis init` (the `qd` tool) instead of `@qodalis/create-cli-plugin`, and takes the
+  new inputs `kind` (`web`, `console`, `server`), `scope`, `package`, `title`, `icon` and `platform` (server), checked
+  against the published `qodalis` 2.14.0. Only when the `qodalis` package itself cannot be resolved (E404), a plain web
+  plugin falls back to `@qodalis/create-cli-plugin`; other kinds report that `qodalis` is needed.
+- A failed dependency install after scaffolding (`EINSTALL`, e.g. pnpm 11 ignoring esbuild's build script in a console
+  page) is reported as a warning with the created files instead of an error, because the project exists.
+- Bundled plugin guide (`docs/llms-full.txt`) refreshed for web-cli 2.14.0: the `qd` tool and its plugin kinds.
+- The `create-web-plugin` and `create-server-command` prompts point to `qd init` / `npx qodalis init`.
+
 ## [0.2.8] - 2026-12-04
 
 ### Changed
