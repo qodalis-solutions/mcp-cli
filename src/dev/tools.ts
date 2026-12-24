@@ -89,7 +89,7 @@ export const DEV_TOOLS: Tool[] = [
             title: 'Scaffold a Qodalis CLI plugin',
         },
         description:
-            'Create a new web CLI plugin with @qodalis/create-cli-plugin (npx): processor, module, build config and tests. Inside a web-cli checkout it goes to packages/plugins/<name>; elsewhere to a standalone qodalis-cli-<name> project with its dependencies installed. Returns the created files and next steps.',
+            'Create a new Qodalis CLI plugin with `npx qodalis init` (the qd tool): kind web (default; processor, module, build config and tests), console or server. A web plugin inside a web-cli checkout goes to packages/plugins/<name>; elsewhere to a standalone qodalis-cli-<name> project with its dependencies installed. Returns the created files and next steps.',
         inputSchema: {
             properties: {
                 description: { description: 'One-line description of the plugin', type: 'string' },
@@ -98,14 +98,46 @@ export const DEV_TOOLS: Tool[] = [
                         'Directory to run in (default: the current working directory of the MCP server)',
                     type: 'string',
                 },
+                kind: {
+                    description:
+                        'Plugin kind: web (browser terminal command, default), console (Console page) or server (server command plugin; set platform)',
+                    enum: ['web', 'console', 'server'],
+                    type: 'string',
+                },
                 name: {
                     description:
-                        'Plugin name: lowercase letters, digits and hyphens, without a "cli-" prefix (package @qodalis/cli-<name>)',
+                        'Plugin name: lowercase letters, digits and hyphens, without a "cli-" prefix (web: package <scope>/cli-<name>, @qodalis/cli-<name> inside web-cli)',
                     type: 'string',
+                },
+                package: {
+                    description:
+                        'Outside the web-cli checkout: the full npm package name (web @acme/cli-weather, console @acme/console-x, server @acme/server-plugin-x); wins over scope; its scope also names the Python and NuGet packages',
+                    type: 'string',
+                },
+                platform: {
+                    description:
+                        'Server plugins: the server platforms to scaffold for, one or more of node, python, dotnet',
+                    items: { enum: ['node', 'python', 'dotnet'], type: 'string' },
+                    type: 'array',
                 },
                 processorName: {
                     description:
                         'PascalCase processor name (class Cli<processorName>CommandProcessor); default derived from name',
+                    type: 'string',
+                },
+                icon: {
+                    description:
+                        'Console pages and server plugins: one emoji for the Console menu and the store',
+                    type: 'string',
+                },
+                title: {
+                    description:
+                        'Console pages and server plugins: the title shown in the Console and the store (default derived from name)',
+                    type: 'string',
+                },
+                scope: {
+                    description:
+                        'Outside the web-cli checkout: npm scope of the package, with or without @ (not @qodalis, which is reserved); for a server plugin it also names the Python (<scope>-qodalis-<name>) and NuGet (<Scope>.Qodalis.<Name>) packages',
                     type: 'string',
                 },
             },
@@ -131,6 +163,20 @@ const text = (value: string, isError = false): CallToolResult => ({
     content: [{ text: value, type: 'text' }],
     ...(isError ? { isError: true } : {}),
 });
+
+const platformArg = (args: Record<string, unknown>): string | string[] | undefined => {
+    const value = args['platform'];
+    if (value === undefined || value === null || value === '') {
+        return undefined;
+    }
+    if (
+        typeof value === 'string' ||
+        (Array.isArray(value) && value.every((v) => typeof v === 'string'))
+    ) {
+        return value as string | string[];
+    }
+    throw new Error('Argument "platform" must be a string or an array of strings.');
+};
 
 const stringArg = (
     args: Record<string, unknown>,
@@ -287,8 +333,14 @@ export class DevTools {
         const plan = planScaffold({
             description: stringArg(args, 'description'),
             directory: stringArg(args, 'directory'),
+            kind: stringArg(args, 'kind'),
             name: stringArg(args, 'name', true)!,
+            package: stringArg(args, 'package'),
+            platform: platformArg(args),
             processorName: stringArg(args, 'processorName'),
+            scope: stringArg(args, 'scope'),
+            title: stringArg(args, 'title'),
+            icon: stringArg(args, 'icon'),
         });
         this.options.log?.(`scaffold: npx ${plan.args.join(' ')} in ${plan.cwd}`);
         const result = await scaffoldPlugin(plan, {
