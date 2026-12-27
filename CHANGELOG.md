@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-27
+
+### Changed
+
+- Bundled plugin guide (`docs/llms-full.txt`) refreshed for web-cli 2.15.0: calling commands from code, files from a
+  command, translating a plugin's commands and options, and the Data explorer topics (workbench routes, source
+  configuration, writing a provider, the security model, the server `data` command).
+
 ## [0.3.0] - 2026-12-24
 
 ### Changed
