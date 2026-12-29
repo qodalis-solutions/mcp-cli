@@ -17,7 +17,7 @@ const SHUTDOWN_GRACE_MS = 5000;
 const usage = `Plugin-development tools for Qodalis CLI (docs search, API declarations, plugin
 scaffolding) and a proxy to a Qodalis CLI server's MCP endpoint (<QD_URL>/api/qd/mcp).
 Without QD_URL it runs in developer mode: only the plugin-development tools.
-Configuration is read from the environment (QD_* or QODALIS_CLI_* names):
+Configuration is read from the environment (QD_* names; the old QCLI_* and QODALIS_CLI_* names stop the start):
   QD_URL                         server base URL, e.g. http://localhost:8047 (optional)
   QD_TOKEN                       API token (token create in the web CLI) or the server's mcp token
   QD_USER, QD_PASSWORD         sign in with a password instead (signs in again on 401)

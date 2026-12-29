@@ -5,7 +5,7 @@ Thanks for helping improve `@qodalis/mcp-cli`.
 ## Layout
 
 ```
-src/config.ts     environment configuration (QD_* / QODALIS_CLI_*)
+src/config.ts     environment configuration (QD_*)
 src/env-file.ts   .env parser for --env-file / QD_ENV_FILE
 src/remote.ts     connection to the server's MCP endpoint: sign-in, retry, tool-list cache
 src/errors.ts     turns HTTP / network failures into actionable messages

@@ -1,6 +1,6 @@
 /**
- * Environment-driven configuration. Primary names use `QD_`; `QODALIS_CLI_`
- * is accepted as an alias for every key.
+ * Environment-driven configuration: `QD_<NAME>` only. The 3.0 names (`QCLI_*`, and
+ * the `QODALIS_CLI_*` alias) are not read; see `findOldVariables`.
  */
 export type Env = Record<string, string | undefined>;
 
@@ -42,14 +42,14 @@ export type Config = {
 
 export const DEFAULT_DOCS_URL = 'https://cli.qodalis.com/llms-full.txt';
 
-export const PREFIXES = ['QD', 'QODALIS_CLI'];
+export const PREFIXES = ['QD'];
 
-/** `QD_<suffix>` plus the `QODALIS_CLI_<suffix>` alias. */
+/** `QD_<suffix>`. */
 export const names = (suffix: string): string[] => PREFIXES.map((prefix) => `${prefix}_${suffix}`);
 
 export const ENV_FILE_VARIABLES = names('ENV_FILE');
 
-/** The 3.0 names, `QCLI_<suffix>`, that 3.1 no longer reads. */
+/** The 3.0 names, `QCLI_<suffix>` and the alias `QODALIS_CLI_<suffix>`, that 3.1 no longer reads. */
 const OLD_VARIABLE_SUFFIXES = [
     'URL',
     'TOKEN',
@@ -71,8 +71,10 @@ const OLD_VARIABLE_SUFFIXES = [
  * so the process refuses to start instead (`QCLI_URL is no longer read; set QD_URL`).
  */
 export const findOldVariables = (env: Env): string[] =>
-    OLD_VARIABLE_SUFFIXES.filter((suffix) => env[`QCLI_${suffix}`] !== undefined).map(
-        (suffix) => `QCLI_${suffix} is no longer read; set QD_${suffix}`,
+    OLD_VARIABLE_SUFFIXES.flatMap((suffix) =>
+        ['QCLI', 'QODALIS_CLI']
+            .filter((prefix) => env[`${prefix}_${suffix}`] !== undefined)
+            .map((prefix) => `${prefix}_${suffix} is no longer read; set QD_${suffix}`),
     );
 
 const TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
