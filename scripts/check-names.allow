@@ -1,0 +1,29 @@
+# Exceptions to scripts/check-names.mjs. Entries, each followed by the reason:
+#   file <path>                 a whole file (a path ending in / is a folder)
+#   token <text>                a name of the web CLI, not of the server (matched as a whole word)
+#   line <path> <text>          the lines of one file that contain <text>
+
+# History: what the release notes of earlier versions said
+file CHANGELOG.md                       changelog history, including the rename notes of 3.1.0
+# The refusal of the 3.0 variables (QCLI_*, QODALIS_CLI_*) names them on purpose
+file src/config.ts                      the list of old variable names that stop the start, and its doc comments
+file tests/unit/config.test.ts          tests of the refusal of the old variables
+file tests/e2e/stdio.test.ts            test of the refusal of the old variables at start
+line src/cli.ts QCLI_                   --help line that says the old QCLI_* and QODALIS_CLI_* names stop the start
+line README.md QCLI_                    the line that explains the old variables are no longer read
+# The old-server probe: the one request to a server before 3.1, to tell the person it is older
+line src/errors.ts /api/qcli            the probe path and the message that names the 3.0 endpoint
+line tests/unit/filters-errors.test.ts /api/qcli  tests of the old-server probe
+# Owned by the web CLI (the bundled guide docs/llms-full.txt is generated from its docs)
+token @qodalis/cli-server               the web CLI's server client plugin
+token @qodalis/cli-server-logs          web CLI plugin (server logs)
+token @qodalis/cli-server-jobs          web CLI plugin (server jobs)
+token cli-server-manager                service of the web CLI's server client
+token cli-server                        the web CLI's server client, as the guide names it
+token com.qodalis.cli                   application id of the Android app (Qodalis CLI)
+# The guide says which old names are gone, and that a 3.0.0 backup file still restores
+line docs/llms-full.txt cli-server-dashboard   the guide lists the Console's old names
+line docs/llms-full.txt .qcli                  the guide says a 3.0.0 .qcli backup still restores
+# The check itself and its allow-list name the forbidden strings
+file scripts/check-names.mjs            the forbidden patterns
+file scripts/check-names.allow          this file
