@@ -28,7 +28,7 @@ const RETRYABLE_CODES = new Set([
     'UND_ERR_SOCKET',
     'UND_ERR_CLOSED',
 ]);
-/** Not retried: the host did not answer within QCLI_CONNECTION_TIMEOUT, retrying doubles the wait. */
+/** Not retried: the host did not answer within QD_CONNECTION_TIMEOUT, retrying doubles the wait. */
 const CONNECT_TIMEOUT_CODES = new Set(['UND_ERR_CONNECT_TIMEOUT', 'ETIMEDOUT']);
 
 /** The first `code` found on the error, its `cause` chain or an AggregateError's members. */
@@ -111,10 +111,10 @@ export const classify = (error: unknown, ctx: ClassifyContext): RemoteError => {
     if (status === 401) {
         const advice =
             ctx.auth === 'token'
-                ? 'QCLI_TOKEN is wrong, expired or revoked. Create a new token (`token create claude` in the web CLI) and update QCLI_TOKEN.'
+                ? 'QD_TOKEN is wrong, expired or revoked. Create a new token (`token create claude` in the web CLI) and update QD_TOKEN.'
                 : ctx.auth === 'password'
                   ? 'the session was rejected even after signing in again. Check that the account is enabled.'
-                  : 'the server requires authentication. Set QCLI_TOKEN, or QCLI_USER and QCLI_PASSWORD.';
+                  : 'the server requires authentication. Set QD_TOKEN, or QD_USER and QD_PASSWORD.';
         return new RemoteError(
             'auth',
             `${ctx.url} answered 401 (not authenticated): ${advice}`,
@@ -131,7 +131,7 @@ export const classify = (error: unknown, ctx: ClassifyContext): RemoteError => {
     if (status === 404 || status === 405) {
         return new RemoteError(
             'not-enabled',
-            `MCP is not enabled on this server (enable the mcp option): ${status} from ${ctx.url}/api/qcli/mcp.`,
+            `MCP is not enabled on this server (enable the mcp option): ${status} from ${ctx.url}/api/qd/mcp.`,
             options,
         );
     }
@@ -146,7 +146,7 @@ export const classify = (error: unknown, ctx: ClassifyContext): RemoteError => {
     if (code && CONNECT_TIMEOUT_CODES.has(code)) {
         return new RemoteError(
             'unreachable',
-            `Cannot reach ${ctx.url} (no answer within ${ctx.connectionTimeoutMs} ms). Check QCLI_URL / VPN.`,
+            `Cannot reach ${ctx.url} (no answer within ${ctx.connectionTimeoutMs} ms). Check QD_URL / VPN.`,
             options,
         );
     }
@@ -154,14 +154,14 @@ export const classify = (error: unknown, ctx: ClassifyContext): RemoteError => {
         const reason = code ?? (error as Error).message;
         return new RemoteError(
             'unreachable',
-            `Cannot reach ${ctx.url} (${reason}). Check QCLI_URL / VPN.`,
+            `Cannot reach ${ctx.url} (${reason}). Check QD_URL / VPN.`,
             options,
         );
     }
     if (isTimeout(error)) {
         return new RemoteError(
             'timeout',
-            `${ctx.url} did not answer within ${ctx.requestTimeoutMs} ms (QCLI_REQUEST_TIMEOUT).`,
+            `${ctx.url} did not answer within ${ctx.requestTimeoutMs} ms (QD_REQUEST_TIMEOUT).`,
             options,
         );
     }

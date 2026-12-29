@@ -114,7 +114,7 @@ describe('readDocs', () => {
             'Server plugins › Testing',
             'server plugins/testing',
             'server-plugins/testing',
-            'qcli-docs://server-plugins/testing',
+            'qd-docs://server-plugins/testing',
         ]) {
             const one = readDocs(docs, q);
             expect(one.kind === 'topics' && one.topics.map((t) => t.section)).toEqual([

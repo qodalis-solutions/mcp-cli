@@ -19,14 +19,14 @@ import {
 import { getPrompt, PROMPTS, type PromptContext } from './prompts.js';
 import { planScaffold, scaffoldPlugin, type Runner } from './scaffold.js';
 
-export const DOCS_RESOURCE_SCHEME = 'qcli-docs://';
+export const DOCS_RESOURCE_SCHEME = 'qd-docs://';
 
 /** The local plugin-development tools, served without a Qodalis CLI server. */
 export const DEV_TOOLS: Tool[] = [
     {
         annotations: { openWorldHint: true, readOnlyHint: true, title: 'Search the plugin docs' },
         description:
-            'Search the Qodalis CLI plugin-development guide (web plugins, server plugins, recipes). Returns the best matching topics as "Section › Topic" with their summary and an excerpt; read one in full with qcli_docs_read.',
+            'Search the Qodalis CLI plugin-development guide (web plugins, server plugins, recipes). Returns the best matching topics as "Section › Topic" with their summary and an excerpt; read one in full with qd_docs_read.',
         inputSchema: {
             properties: {
                 limit: {
@@ -44,7 +44,7 @@ export const DEV_TOOLS: Tool[] = [
             required: ['query'],
             type: 'object',
         },
-        name: 'qcli_docs_search',
+        name: 'qd_docs_search',
     },
     {
         annotations: { openWorldHint: true, readOnlyHint: true, title: 'Read a plugin docs topic' },
@@ -60,7 +60,7 @@ export const DEV_TOOLS: Tool[] = [
             required: ['topic'],
             type: 'object',
         },
-        name: 'qcli_docs_read',
+        name: 'qd_docs_read',
     },
     {
         annotations: { openWorldHint: true, readOnlyHint: true, title: 'Look up a Qodalis API' },
@@ -78,7 +78,7 @@ export const DEV_TOOLS: Tool[] = [
             required: ['symbol'],
             type: 'object',
         },
-        name: 'qcli_api',
+        name: 'qd_api',
     },
     {
         annotations: {
@@ -144,7 +144,7 @@ export const DEV_TOOLS: Tool[] = [
             required: ['name'],
             type: 'object',
         },
-        name: 'qcli_scaffold_plugin',
+        name: 'qd_scaffold_plugin',
     },
 ];
 
@@ -213,7 +213,7 @@ export class DevTools {
         this.api = new ApiSource({ ...(options.log ? { log: options.log } : {}), ...options.api });
     }
 
-    /** The dev tools that pass QCLI_READ_ONLY / QCLI_TOOLS / QCLI_EXCLUDE. */
+    /** The dev tools that pass QD_READ_ONLY / QD_TOOLS / QD_EXCLUDE. */
     tools(): Tool[] {
         return DEV_TOOLS.filter((tool) => isToolAllowed(tool, this.config));
     }
@@ -229,8 +229,8 @@ export class DevTools {
             return undefined;
         }
         return this.config.readOnly && tool.annotations?.readOnlyHint !== true
-            ? `Tool ${name} is not available: QCLI_READ_ONLY allows only read-only tools.`
-            : `Tool ${name} is not available: excluded by QCLI_TOOLS / QCLI_EXCLUDE.`;
+            ? `Tool ${name} is not available: QD_READ_ONLY allows only read-only tools.`
+            : `Tool ${name} is not available: excluded by QD_TOOLS / QD_EXCLUDE.`;
     }
 
     async call(
@@ -240,13 +240,13 @@ export class DevTools {
     ): Promise<CallToolResult> {
         try {
             switch (name) {
-                case 'qcli_docs_search':
+                case 'qd_docs_search':
                     return await this.search(args);
-                case 'qcli_docs_read':
+                case 'qd_docs_read':
                     return await this.read(args);
-                case 'qcli_api':
+                case 'qd_api':
                     return await this.lookup(args);
-                case 'qcli_scaffold_plugin':
+                case 'qd_scaffold_plugin':
                     return await this.scaffold(args, signal);
                 default:
                     return text(`Unknown tool: ${name}`, true);
@@ -275,7 +275,7 @@ export class DevTools {
                 `${i + 1}. **${hit.topic.section} › ${hit.topic.title}** (score ${hit.score})\n   ${hit.topic.summary}${hit.excerpt && hit.excerpt !== hit.topic.summary ? `\n   > ${hit.excerpt}` : ''}`,
         );
         return text(
-            `${hits.length} topic(s) for "${query}" (source: ${docs.source}). Read one with qcli_docs_read and its "Section › Topic".\n\n${lines.join('\n')}`,
+            `${hits.length} topic(s) for "${query}" (source: ${docs.source}). Read one with qd_docs_read and its "Section › Topic".\n\n${lines.join('\n')}`,
         );
     }
 
@@ -326,7 +326,7 @@ export class DevTools {
         args: Record<string, unknown>,
         signal?: AbortSignal,
     ): Promise<CallToolResult> {
-        const reason = this.hiddenReason('qcli_scaffold_plugin');
+        const reason = this.hiddenReason('qd_scaffold_plugin');
         if (reason) {
             return text(reason, true);
         }
@@ -360,7 +360,7 @@ export class DevTools {
     }
 
     getPrompt(name: string, args: Record<string, string> | undefined) {
-        const ctx: PromptContext = { canScaffold: !this.hiddenReason('qcli_scaffold_plugin') };
+        const ctx: PromptContext = { canScaffold: !this.hiddenReason('qd_scaffold_plugin') };
         return getPrompt(name, args, ctx);
     }
 
@@ -377,7 +377,7 @@ export class DevTools {
         }));
     }
 
-    /** The markdown of a `qcli-docs://<section>/<topic>` resource, or undefined. */
+    /** The markdown of a `qd-docs://<section>/<topic>` resource, or undefined. */
     async readResource(uri: string): Promise<string | undefined> {
         if (!uri.startsWith(DOCS_RESOURCE_SCHEME)) {
             return undefined;

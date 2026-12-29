@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-29
+
+The version is now the one of the Qodalis packages (3.1.0): 0.3.x jumps to 3.1.0.
+
+### Changes that need action
+
+- **Needs a server 3.1.** The proxied endpoint is `<QD_URL>/api/qd/mcp`; a server before 3.1 serves it at `/api/qcli/mcp`
+  and is not reached.
+- **The environment variables are `QD_*`.** All 13 variables are renamed: `QCLI_URL` is `QD_URL`, and the same for
+  `TOKEN`, `USER`, `PASSWORD`, `READ_ONLY`, `TOOLS`, `EXCLUDE`, `CONNECTION_TIMEOUT`, `REQUEST_TIMEOUT`, `TRUST_CERT`,
+  `ENV_FILE`, `DEV_TOOLS` and `DOCS_URL`. The old names are not read: when one is set (in the environment or in the
+  `.env` file), the process exits with status 1 and prints one line per variable, `QCLI_X is no longer read; set QD_X`.
+- **Tokens start with `qd_pat_`.** Create a new token (`token create` in the web CLI): `qcli_pat_...` tokens stop
+  working with a 3.1 server.
+- **The tools are `qd_docs_search`, `qd_docs_read`, `qd_api` and `qd_scaffold_plugin`**, the docs resources use the
+  scheme `qd-docs://`, and the Claude Code server name in the examples is `qd`
+  (`claude mcp add qd -e QD_URL=http://localhost:8047 -e QD_TOKEN=<token> -- npx -y @qodalis/mcp-cli`). A client that
+  allow-lists tools or calls them by name must use the new names (`mcp__qd__qd_api`).
+
+### Changed
+
+- Bundled plugin guide (`docs/llms-full.txt`) refreshed for web-cli 3.1.0.
+
 ## [0.3.1] - 2026-12-27
 
 ### Changed

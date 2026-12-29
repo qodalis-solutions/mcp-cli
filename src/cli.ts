@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { ConfigError, describeConfig, ENV_FILE_VARIABLES, loadConfig } from './config.js';
+import {
+    ConfigError,
+    describeConfig,
+    ENV_FILE_VARIABLES,
+    findOldVariables,
+    loadConfig,
+} from './config.js';
 import { DevTools } from './dev/tools.js';
 import { applyEnvFile } from './env-file.js';
 import { RemoteServer } from './remote.js';
@@ -9,20 +15,20 @@ import { createProxyServer, SERVER_NAME, SERVER_VERSION } from './server.js';
 const SHUTDOWN_GRACE_MS = 5000;
 
 const usage = `Plugin-development tools for Qodalis CLI (docs search, API declarations, plugin
-scaffolding) and a proxy to a Qodalis CLI server's MCP endpoint (<QCLI_URL>/api/qcli/mcp).
-Without QCLI_URL it runs in developer mode: only the plugin-development tools.
-Configuration is read from the environment (QCLI_* or QODALIS_CLI_* names):
-  QCLI_URL                         server base URL, e.g. http://localhost:8047 (optional)
-  QCLI_TOKEN                       API token (token create in the web CLI) or the server's mcp token
-  QCLI_USER, QCLI_PASSWORD         sign in with a password instead (signs in again on 401)
-  QCLI_READ_ONLY (false)           only tools the server marks read-only
-  QCLI_TOOLS                       comma-separated allow-list of tool names (trailing * allowed)
-  QCLI_EXCLUDE                     comma-separated deny-list, applied after QCLI_TOOLS
-  QCLI_CONNECTION_TIMEOUT (8000 ms)  QCLI_REQUEST_TIMEOUT (60000 ms)
-  QCLI_TRUST_CERT (false)          accept a self-signed TLS certificate
-  QCLI_ENV_FILE                    path to a .env file (same as --env-file)
-  QCLI_DEV_TOOLS (true)            the qcli_* plugin-development tools, prompts and docs resources
-  QCLI_DOCS_URL                    plugin docs (default https://cli.qodalis.com/llms-full.txt)
+scaffolding) and a proxy to a Qodalis CLI server's MCP endpoint (<QD_URL>/api/qd/mcp).
+Without QD_URL it runs in developer mode: only the plugin-development tools.
+Configuration is read from the environment (QD_* or QODALIS_CLI_* names):
+  QD_URL                         server base URL, e.g. http://localhost:8047 (optional)
+  QD_TOKEN                       API token (token create in the web CLI) or the server's mcp token
+  QD_USER, QD_PASSWORD         sign in with a password instead (signs in again on 401)
+  QD_READ_ONLY (false)           only tools the server marks read-only
+  QD_TOOLS                       comma-separated allow-list of tool names (trailing * allowed)
+  QD_EXCLUDE                     comma-separated deny-list, applied after QD_TOOLS
+  QD_CONNECTION_TIMEOUT (8000 ms)  QD_REQUEST_TIMEOUT (60000 ms)
+  QD_TRUST_CERT (false)          accept a self-signed TLS certificate
+  QD_ENV_FILE                    path to a .env file (same as --env-file)
+  QD_DEV_TOOLS (true)            the qd_* plugin-development tools, prompts and docs resources
+  QD_DOCS_URL                    plugin docs (default https://cli.qodalis.com/llms-full.txt)
 `;
 
 const log = (message: string): void => {
@@ -58,20 +64,31 @@ const parseArgs = (argv: string[]): { envFile?: string } => {
     return result;
 };
 
+/** Exits with one line per old variable that is set; the old names are not read any more. */
+const refuseOldVariables = (): void => {
+    const lines = findOldVariables(process.env);
+    if (lines.length > 0) {
+        process.stderr.write(`${lines.join('\n')}\n`);
+        process.exit(1);
+    }
+};
+
 const main = (): void => {
     try {
         const args = parseArgs(process.argv.slice(2));
+        refuseOldVariables();
         const envFile =
             args.envFile ?? ENV_FILE_VARIABLES.map((name) => process.env[name]).find(Boolean);
         if (envFile) {
             applyEnvFile(envFile, process.env);
+            refuseOldVariables();
         }
         const config = loadConfig(process.env);
         if (config.trustCert) {
-            log('QCLI_TRUST_CERT=true: TLS certificates are not verified');
+            log('QD_TRUST_CERT=true: TLS certificates are not verified');
         }
         if (!config.url && config.auth.kind !== 'none') {
-            log('QCLI_TOKEN / QCLI_USER are set but QCLI_URL is not: no server is used');
+            log('QD_TOKEN / QD_USER are set but QD_URL is not: no server is used');
         }
         const remote = config.url
             ? new RemoteServer(config, {

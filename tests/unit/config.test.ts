@@ -6,6 +6,7 @@ import {
     applyEnvFile,
     ConfigError,
     describeConfig,
+    findOldVariables,
     loadConfig,
     normalizeUrl,
     parseEnvFile,
@@ -13,7 +14,7 @@ import {
 
 describe('loadConfig', () => {
     it('applies the defaults', () => {
-        expect(loadConfig({ QCLI_URL: 'http://localhost:8047' })).toEqual({
+        expect(loadConfig({ QD_URL: 'http://localhost:8047' })).toEqual({
             auth: { kind: 'none' },
             connectionTimeoutMs: 8000,
             devTools: true,
@@ -30,18 +31,18 @@ describe('loadConfig', () => {
     it('reads every setting, with the QODALIS_CLI_ alias', () => {
         const config = loadConfig({
             QODALIS_CLI_URL: 'https://cli.example.com/base/',
-            QODALIS_CLI_TOKEN: 'qcli_pat_x',
-            QCLI_READ_ONLY: 'yes',
-            QCLI_TOOLS: 'fs_*, server_info',
+            QODALIS_CLI_TOKEN: 'qd_pat_x',
+            QD_READ_ONLY: 'yes',
+            QD_TOOLS: 'fs_*, server_info',
             QODALIS_CLI_EXCLUDE: 'fs_delete',
-            QCLI_CONNECTION_TIMEOUT: '2000',
-            QCLI_REQUEST_TIMEOUT: '5000',
-            QCLI_TRUST_CERT: '1',
-            QCLI_DEV_TOOLS: 'off',
+            QD_CONNECTION_TIMEOUT: '2000',
+            QD_REQUEST_TIMEOUT: '5000',
+            QD_TRUST_CERT: '1',
+            QD_DEV_TOOLS: 'off',
             QODALIS_CLI_DOCS_URL: 'http://localhost:4300/llms-full.txt',
         });
         expect(config).toEqual({
-            auth: { kind: 'token', token: 'qcli_pat_x' },
+            auth: { kind: 'token', token: 'qd_pat_x' },
             connectionTimeoutMs: 2000,
             devTools: false,
             docsUrl: 'http://localhost:4300/llms-full.txt',
@@ -54,67 +55,67 @@ describe('loadConfig', () => {
         });
     });
 
-    it('prefers QCLI_ over the alias', () => {
-        expect(loadConfig({ QCLI_URL: 'http://a', QODALIS_CLI_URL: 'http://b' }).url).toBe(
+    it('prefers QD_ over the alias', () => {
+        expect(loadConfig({ QD_URL: 'http://a', QODALIS_CLI_URL: 'http://b' }).url).toBe(
             'http://a',
         );
     });
 
     it('reads user and password', () => {
-        expect(
-            loadConfig({ QCLI_URL: 'http://a', QCLI_USER: 'root', QCLI_PASSWORD: 'pw' }).auth,
-        ).toEqual({ kind: 'password', password: 'pw', user: 'root' });
+        expect(loadConfig({ QD_URL: 'http://a', QD_USER: 'root', QD_PASSWORD: 'pw' }).auth).toEqual(
+            { kind: 'password', password: 'pw', user: 'root' },
+        );
     });
 
-    it('runs in developer mode without QCLI_URL', () => {
+    it('runs in developer mode without QD_URL', () => {
         expect(loadConfig({})).toMatchObject({
             auth: { kind: 'none' },
             devTools: true,
             url: undefined,
         });
-        expect(describeConfig(loadConfig({ QCLI_READ_ONLY: 'true' }))).toBe(
+        expect(describeConfig(loadConfig({ QD_READ_ONLY: 'true' }))).toBe(
             'developer mode (plugin-development tools only; read-only tools)',
         );
     });
 
     it.each([
-        [{ QCLI_DEV_TOOLS: 'false' }, /Nothing to serve: set QCLI_URL/],
-        [{ QCLI_DEV_TOOLS: 'sometimes' }, /QCLI_DEV_TOOLS must be a boolean/],
-        [{ QCLI_DOCS_URL: 'file:///etc/passwd' }, /QCLI_DOCS_URL must be an http\(s\) URL/],
-        [{ QCLI_URL: 'ftp://x' }, /http\(s\) URL/],
-        [{ QCLI_URL: 'not a url' }, /http\(s\) URL/],
-        [{ QCLI_URL: 'http://a', QCLI_TOKEN: 't', QCLI_USER: 'u' }, /not both/],
-        [{ QCLI_URL: 'http://a', QCLI_USER: 'u' }, /must be set together/],
-        [{ QCLI_URL: 'http://a', QCLI_PASSWORD: 'p' }, /must be set together/],
-        [{ QCLI_URL: 'http://a', QCLI_READ_ONLY: 'maybe' }, /QCLI_READ_ONLY must be a boolean/],
-        [{ QCLI_URL: 'http://a', QCLI_REQUEST_TIMEOUT: '0' }, /positive integer/],
-        [{ QCLI_URL: 'http://a', QCLI_CONNECTION_TIMEOUT: '1.5' }, /positive integer/],
+        [{ QD_DEV_TOOLS: 'false' }, /Nothing to serve: set QD_URL/],
+        [{ QD_DEV_TOOLS: 'sometimes' }, /QD_DEV_TOOLS must be a boolean/],
+        [{ QD_DOCS_URL: 'file:///etc/passwd' }, /QD_DOCS_URL must be an http\(s\) URL/],
+        [{ QD_URL: 'ftp://x' }, /http\(s\) URL/],
+        [{ QD_URL: 'not a url' }, /http\(s\) URL/],
+        [{ QD_URL: 'http://a', QD_TOKEN: 't', QD_USER: 'u' }, /not both/],
+        [{ QD_URL: 'http://a', QD_USER: 'u' }, /must be set together/],
+        [{ QD_URL: 'http://a', QD_PASSWORD: 'p' }, /must be set together/],
+        [{ QD_URL: 'http://a', QD_READ_ONLY: 'maybe' }, /QD_READ_ONLY must be a boolean/],
+        [{ QD_URL: 'http://a', QD_REQUEST_TIMEOUT: '0' }, /positive integer/],
+        [{ QD_URL: 'http://a', QD_CONNECTION_TIMEOUT: '1.5' }, /positive integer/],
     ])('rejects invalid settings %#', (env, message) => {
         expect(() => loadConfig(env)).toThrow(ConfigError);
         expect(() => loadConfig(env)).toThrow(message);
     });
 
     it('normalizes pasted endpoint URLs', () => {
-        expect(normalizeUrl('http://Host:8047/api/qcli/mcp/')).toBe('http://host:8047');
+        expect(normalizeUrl('http://Host:8047/api/qd/mcp/')).toBe('http://host:8047');
     });
 
     it('describes the config without secrets', () => {
-        const token = describeConfig(loadConfig({ QCLI_URL: 'http://a', QCLI_TOKEN: 'SECRET' }));
+        const token = describeConfig(loadConfig({ QD_URL: 'http://a', QD_TOKEN: 'SECRET' }));
         const password = describeConfig(
             loadConfig({
-                QCLI_URL: 'http://a',
-                QCLI_USER: 'root',
-                QCLI_PASSWORD: 'SECRET',
-                QCLI_READ_ONLY: 'true',
-                QCLI_TOOLS: 'fs_*',
-                QCLI_EXCLUDE: 'fs_delete',
+                QD_URL: 'http://a',
+                QD_USER: 'root',
+                QD_PASSWORD: 'SECRET',
+                QD_READ_ONLY: 'true',
+                QD_TOOLS: 'fs_*',
+                QD_EXCLUDE: 'fs_delete',
             }),
         );
         expect(token).toBe('http://a (token auth; all tools) + plugin-development tools');
         expect(password).toBe(
             'http://a (signs in as root; read-only tools, allow fs_*, exclude fs_delete) + plugin-development tools',
         );
-        expect(describeConfig(loadConfig({ QCLI_DEV_TOOLS: 'false', QCLI_URL: 'http://a' }))).toBe(
+        expect(describeConfig(loadConfig({ QD_DEV_TOOLS: 'false', QD_URL: 'http://a' }))).toBe(
             'http://a (no auth; all tools)',
         );
         expect(token + password).not.toContain('SECRET');
@@ -125,26 +126,65 @@ describe('env file', () => {
     it('parses KEY=value lines, quotes, comments and export', () => {
         expect(
             parseEnvFile(
-                '# comment\nexport QCLI_URL=http://a\nQCLI_TOKEN="qcli pat\\tx" \nQCLI_TOOLS=fs_* # inline\nQCLI_USER=\'root\'\nnot a line\n',
+                '# comment\nexport QD_URL=http://a\nQD_TOKEN="qd pat\\tx" \nQD_TOOLS=fs_* # inline\nQD_USER=\'root\'\nnot a line\n',
             ),
         ).toEqual({
-            QCLI_TOKEN: 'qcli pat\tx',
-            QCLI_TOOLS: 'fs_*',
-            QCLI_URL: 'http://a',
-            QCLI_USER: 'root',
+            QD_TOKEN: 'qd pat\tx',
+            QD_TOOLS: 'fs_*',
+            QD_URL: 'http://a',
+            QD_USER: 'root',
         });
     });
 
     it('loads a file without overriding variables that are set', () => {
         const dir = mkdtempSync(path.join(tmpdir(), 'mcp-cli-'));
         const file = path.join(dir, '.env');
-        writeFileSync(file, 'QCLI_URL=http://from-file\nQCLI_TOKEN=from-file\n');
-        const env: Record<string, string | undefined> = { QCLI_TOKEN: 'from-env' };
+        writeFileSync(file, 'QD_URL=http://from-file\nQD_TOKEN=from-file\n');
+        const env: Record<string, string | undefined> = { QD_TOKEN: 'from-env' };
         applyEnvFile(file, env);
-        expect(env).toEqual({ QCLI_TOKEN: 'from-env', QCLI_URL: 'http://from-file' });
+        expect(env).toEqual({ QD_TOKEN: 'from-env', QD_URL: 'http://from-file' });
         expect(loadConfig(env).auth).toEqual({ kind: 'token', token: 'from-env' });
         expect(() => applyEnvFile(path.join(dir, 'missing'), env)).toThrow(
             /Could not read env file/,
         );
+    });
+});
+
+describe('findOldVariables', () => {
+    it('names the new variable for every old one that is set', () => {
+        expect(
+            findOldVariables({
+                QCLI_ENV_FILE: '.env',
+                QCLI_TOKEN: 'qcli_pat_x',
+                QCLI_URL: 'http://localhost:8047',
+                QD_URL: 'http://localhost:8047',
+            }),
+        ).toEqual([
+            'QCLI_URL is no longer read; set QD_URL',
+            'QCLI_TOKEN is no longer read; set QD_TOKEN',
+            'QCLI_ENV_FILE is no longer read; set QD_ENV_FILE',
+        ]);
+    });
+
+    it('lists all 13 variables and ignores unrelated ones', () => {
+        const all = Object.fromEntries(
+            [
+                'URL',
+                'TOKEN',
+                'USER',
+                'PASSWORD',
+                'TOOLS',
+                'EXCLUDE',
+                'READ_ONLY',
+                'DEV_TOOLS',
+                'DOCS_URL',
+                'CONNECTION_TIMEOUT',
+                'REQUEST_TIMEOUT',
+                'TRUST_CERT',
+                'ENV_FILE',
+            ].map((suffix) => [`QCLI_${suffix}`, '1']),
+        );
+        expect(findOldVariables(all)).toHaveLength(13);
+        expect(findOldVariables({ QCLI_OTHER: '1', QD_URL: 'http://localhost:8047' })).toEqual([]);
     });
 });

@@ -1,5 +1,5 @@
 /**
- * Environment-driven configuration. Primary names use `QCLI_`; `QODALIS_CLI_`
+ * Environment-driven configuration. Primary names use `QD_`; `QODALIS_CLI_`
  * is accepted as an alias for every key.
  */
 export type Env = Record<string, string | undefined>;
@@ -20,7 +20,7 @@ export type AuthConfig =
 export type Config = {
     auth: AuthConfig;
     connectionTimeoutMs: number;
-    /** Expose the local plugin-development tools and prompts (`qcli_*`) */
+    /** Expose the local plugin-development tools and prompts (`qd_*`) */
     devTools: boolean;
     /** Where the plugin-development docs (`llms-full.txt`) are fetched from */
     docsUrl: string;
@@ -42,12 +42,38 @@ export type Config = {
 
 export const DEFAULT_DOCS_URL = 'https://cli.qodalis.com/llms-full.txt';
 
-export const PREFIXES = ['QCLI', 'QODALIS_CLI'];
+export const PREFIXES = ['QD', 'QODALIS_CLI'];
 
-/** `QCLI_<suffix>` plus the `QODALIS_CLI_<suffix>` alias. */
+/** `QD_<suffix>` plus the `QODALIS_CLI_<suffix>` alias. */
 export const names = (suffix: string): string[] => PREFIXES.map((prefix) => `${prefix}_${suffix}`);
 
 export const ENV_FILE_VARIABLES = names('ENV_FILE');
+
+/** The 3.0 names, `QCLI_<suffix>`, that 3.1 no longer reads. */
+const OLD_VARIABLE_SUFFIXES = [
+    'URL',
+    'TOKEN',
+    'USER',
+    'PASSWORD',
+    'TOOLS',
+    'EXCLUDE',
+    'READ_ONLY',
+    'DEV_TOOLS',
+    'DOCS_URL',
+    'CONNECTION_TIMEOUT',
+    'REQUEST_TIMEOUT',
+    'TRUST_CERT',
+    'ENV_FILE',
+];
+
+/**
+ * One line per old `QCLI_*` variable that is set: it would silently be ignored,
+ * so the process refuses to start instead (`QCLI_URL is no longer read; set QD_URL`).
+ */
+export const findOldVariables = (env: Env): string[] =>
+    OLD_VARIABLE_SUFFIXES.filter((suffix) => env[`QCLI_${suffix}`] !== undefined).map(
+        (suffix) => `QCLI_${suffix} is no longer read; set QD_${suffix}`,
+    );
 
 const TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
 const FALSE_VALUES = new Set(['0', 'false', 'no', 'off']);
@@ -117,7 +143,7 @@ export const createEnvReader = (env: Env): EnvReader => {
 
 /**
  * Canonical server URL: scheme and host, optional base path, no trailing slash.
- * A pasted endpoint URL (`…/api/qcli/mcp`) is accepted and reduced to the base.
+ * A pasted endpoint URL (`…/api/qd/mcp`) is accepted and reduced to the base.
  */
 const parseHttpUrl = (input: string, variable: string): URL => {
     let url: URL;
@@ -133,8 +159,8 @@ const parseHttpUrl = (input: string, variable: string): URL => {
 };
 
 export const normalizeUrl = (input: string): string => {
-    const url = parseHttpUrl(input, 'QCLI_URL');
-    const path = url.pathname.replace(/\/+$/, '').replace(/\/api\/qcli\/mcp$/i, '');
+    const url = parseHttpUrl(input, 'QD_URL');
+    const path = url.pathname.replace(/\/+$/, '').replace(/\/api\/qd\/mcp$/i, '');
     return `${url.protocol}//${url.host}${path}`;
 };
 
@@ -143,14 +169,14 @@ const loadAuth = (read: EnvReader): AuthConfig => {
     const user = read.optional(names('USER'));
     const password = read.optional(names('PASSWORD'));
     if (token && (user || password)) {
-        throw new ConfigError('Set either QCLI_TOKEN or QCLI_USER + QCLI_PASSWORD, not both.');
+        throw new ConfigError('Set either QD_TOKEN or QD_USER + QD_PASSWORD, not both.');
     }
     if (token) {
         return { kind: 'token', token };
     }
     if (user || password) {
         if (!user || !password) {
-            throw new ConfigError('QCLI_USER and QCLI_PASSWORD must be set together.');
+            throw new ConfigError('QD_USER and QD_PASSWORD must be set together.');
         }
         return { kind: 'password', password, user };
     }
@@ -163,12 +189,12 @@ export const loadConfig = (env: Env = process.env): Config => {
     const devTools = read.boolean(names('DEV_TOOLS'), true);
     if (!url && !devTools) {
         throw new ConfigError(
-            'Nothing to serve: set QCLI_URL to proxy a Qodalis CLI server, or leave QCLI_DEV_TOOLS on for the plugin-development tools.',
+            'Nothing to serve: set QD_URL to proxy a Qodalis CLI server, or leave QD_DEV_TOOLS on for the plugin-development tools.',
         );
     }
     const auth = loadAuth(read);
     const docsUrl = read.optional(names('DOCS_URL')) ?? DEFAULT_DOCS_URL;
-    parseHttpUrl(docsUrl, 'QCLI_DOCS_URL');
+    parseHttpUrl(docsUrl, 'QD_DOCS_URL');
     return {
         auth,
         connectionTimeoutMs: read.positiveInteger(names('CONNECTION_TIMEOUT'), 8000),

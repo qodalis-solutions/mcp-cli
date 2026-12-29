@@ -48,10 +48,10 @@ describe('classify', () => {
 
     it('maps HTTP statuses to actionable messages', () => {
         expect(classify(http(401), ctx).message).toMatch(
-            /401.*QCLI_TOKEN is wrong, expired or revoked/,
+            /401.*QD_TOKEN is wrong, expired or revoked/,
         );
         expect(classify(http(401), { ...ctx, auth: 'none' }).message).toMatch(
-            /Set QCLI_TOKEN, or QCLI_USER and QCLI_PASSWORD/,
+            /Set QD_TOKEN, or QD_USER and QD_PASSWORD/,
         );
         expect(
             classify(http(403, '{"error":"forbidden: requires commands:execute"}'), ctx).message,
@@ -59,7 +59,7 @@ describe('classify', () => {
             'http://s answered 403 (forbidden: requires commands:execute): the account needs the commands:execute permission, or the server rejected the request origin.',
         );
         expect(classify(http(404), ctx).message).toBe(
-            'MCP is not enabled on this server (enable the mcp option): 404 from http://s/api/qcli/mcp.',
+            'MCP is not enabled on this server (enable the mcp option): 404 from http://s/api/qd/mcp.',
         );
         expect(classify(http(405), ctx).kind).toBe('not-enabled');
         expect(classify(http(500, '{"detail":"boom"}'), ctx).message).toBe(
@@ -72,7 +72,7 @@ describe('classify', () => {
             cause: Object.assign(new Error('x'), { code: 'ECONNREFUSED' }),
         });
         expect(classify(refused, ctx).message).toBe(
-            'Cannot reach http://s (ECONNREFUSED). Check QCLI_URL / VPN.',
+            'Cannot reach http://s (ECONNREFUSED). Check QD_URL / VPN.',
         );
         const aggregate = new TypeError('fetch failed', {
             cause: Object.assign(
@@ -85,14 +85,14 @@ describe('classify', () => {
             cause: { code: 'UND_ERR_CONNECT_TIMEOUT' },
         });
         expect(classify(connectTimeout, ctx).message).toBe(
-            'Cannot reach http://s (no answer within 8000 ms). Check QCLI_URL / VPN.',
+            'Cannot reach http://s (no answer within 8000 ms). Check QD_URL / VPN.',
         );
         expect(
             classify(
                 Object.assign(new Error('Request timed out'), { code: 'REQUEST_TIMEOUT' }),
                 ctx,
             ).message,
-        ).toBe('http://s did not answer within 60000 ms (QCLI_REQUEST_TIMEOUT).');
+        ).toBe('http://s did not answer within 60000 ms (QD_REQUEST_TIMEOUT).');
         expect(classify(new TypeError('fetch failed'), ctx).kind).toBe('unreachable');
         const existing = new RemoteError('login', 'kept');
         expect(classify(existing, ctx)).toBe(existing);

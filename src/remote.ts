@@ -17,8 +17,8 @@ import {
 } from './errors.js';
 import type { RemoteTool } from './filters.js';
 
-export const MCP_PATH = '/api/qcli/mcp';
-export const SESSIONS_PATH = '/api/v1/qcli/sessions';
+export const MCP_PATH = '/api/qd/mcp';
+export const SESSIONS_PATH = '/api/v1/qd/sessions';
 /** How long a fetched tool list is reused before `tools/list` asks the server again. */
 export const TOOLS_TTL_MS = 60_000;
 
@@ -32,7 +32,7 @@ export type RemoteOptions = {
     toolsTtlMs?: number;
 };
 
-/** HTTP client honouring QCLI_CONNECTION_TIMEOUT, QCLI_REQUEST_TIMEOUT and QCLI_TRUST_CERT. */
+/** HTTP client honouring QD_CONNECTION_TIMEOUT, QD_REQUEST_TIMEOUT and QD_TRUST_CERT. */
 export const createFetch = (config: Config): { close: () => Promise<void>; fetch: FetchLike } => {
     const agent = new Agent({
         connect: { rejectUnauthorized: !config.trustCert, timeout: config.connectionTimeoutMs },
@@ -54,7 +54,7 @@ export const createFetch = (config: Config): { close: () => Promise<void>; fetch
  *
  * - Connects on first use; a failed connect is never cached.
  * - A connection-level error (refused, reset, DNS) drops the client and retries once.
- * - With QCLI_USER / QCLI_PASSWORD it signs in, and signs in again after a 401.
+ * - With QD_USER / QD_PASSWORD it signs in, and signs in again after a 401.
  * - The tool list is cached for {@link TOOLS_TTL_MS}.
  */
 export class RemoteServer {
@@ -74,7 +74,7 @@ export class RemoteServer {
         private readonly options: RemoteOptions,
     ) {
         if (!config.url) {
-            throw new ConfigError('QCLI_URL is required to connect to a Qodalis CLI server.');
+            throw new ConfigError('QD_URL is required to connect to a Qodalis CLI server.');
         }
         this.url = config.url;
         if (options.fetch) {
@@ -234,7 +234,7 @@ export class RemoteServer {
         return this.sessionToken;
     }
 
-    /** POST /api/v1/qcli/sessions with QCLI_USER / QCLI_PASSWORD. */
+    /** POST /api/v1/qd/sessions with QD_USER / QD_PASSWORD. */
     private async signIn(user: string, password: string): Promise<string> {
         const response = await this.fetchFn(`${this.url}${SESSIONS_PATH}`, {
             body: JSON.stringify({ password, username: user }),
@@ -245,13 +245,13 @@ export class RemoteServer {
         if (response.status === 401 || response.status === 400 || response.status === 403) {
             throw new RemoteError(
                 'login',
-                `${this.url} rejected QCLI_USER / QCLI_PASSWORD for "${user}" (${response.status}${errorText(text)}).`,
+                `${this.url} rejected QD_USER / QD_PASSWORD for "${user}" (${response.status}${errorText(text)}).`,
             );
         }
         if (response.status === 404) {
             throw new RemoteError(
                 'login',
-                `${this.url} has no users plugin (404 on ${SESSIONS_PATH}): use QCLI_TOKEN with the server's mcp token instead of QCLI_USER / QCLI_PASSWORD.`,
+                `${this.url} has no users plugin (404 on ${SESSIONS_PATH}): use QD_TOKEN with the server's mcp token instead of QD_USER / QD_PASSWORD.`,
             );
         }
         if (response.status === 429) {

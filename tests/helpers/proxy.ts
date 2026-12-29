@@ -21,7 +21,7 @@ export type DevProxy = {
 
 /**
  * The server with the plugin-development tools for `env` (proxying too when it sets
- * QCLI_URL), with an MCP client connected in memory.
+ * QD_URL), with an MCP client connected in memory.
  */
 export const startDevProxy = async (
     env: Env,

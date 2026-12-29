@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 /**
- * `qcli_scaffold_plugin`: runs `qodalis init` (the `qd` tool) non-interactively. For a web
+ * `qd_scaffold_plugin`: runs `qodalis init` (the `qd` tool) non-interactively. For a web
  * plugin inside a web-cli checkout it creates `packages/plugins/<name>`; anywhere else a
  * standalone `qodalis-cli-<name>` project (and installs its dependencies). Console and
  * server plugins need `qodalis`. If `qodalis` cannot be resolved, web plugins fall back to
@@ -419,7 +419,7 @@ export const scaffoldPlugin = async (
                 ...files.slice(0, 200).map((f) => `- ${f}`),
                 '',
                 'Next steps: follow the "Next steps" printed below, implement the command, build and test it.',
-                'Look up the APIs with qcli_api and the guide with qcli_docs_search.',
+                'Look up the APIs with qd_api and the guide with qd_docs_search.',
                 '',
                 `Output of \`${command}\`:`,
                 tail(result.output),
@@ -452,7 +452,7 @@ export const scaffoldPlugin = async (
             'Next steps:',
             ...steps.map((s, i) => `${i + 1}. ${s}`),
             '',
-            'Look up the APIs with qcli_api (ICliCommandProcessor, ICliExecutionContext, ICliModule) and the guide with qcli_docs_search.',
+            'Look up the APIs with qd_api (ICliCommandProcessor, ICliExecutionContext, ICliModule) and the guide with qd_docs_search.',
             '',
             `Output of \`${command}\`:`,
             tail(result.output),

@@ -420,7 +420,7 @@ describe('scaffoldPlugin', () => {
         });
         expect(slow.timedOut).toBe(true);
         await expect(
-            runCommand('definitely-not-a-command-qcli', [], { cwd: tmpdir(), timeoutMs: 1000 }),
+            runCommand('definitely-not-a-command-qd', [], { cwd: tmpdir(), timeoutMs: 1000 }),
         ).rejects.toThrow(/ENOENT/);
     });
 

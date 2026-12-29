@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DevToolsOptions } from '../../src/dev/tools.js';
 import type { Runner } from '../../src/dev/scaffold.js';
-import { startFakeServer, type FakeServer } from '../helpers/fake-qcli-server.js';
+import { startFakeServer, type FakeServer } from '../helpers/fake-qd-server.js';
 import { startDevProxy, text, type DevProxy } from '../helpers/proxy.js';
 
 const DOCS = readFileSync(path.resolve(import.meta.dirname, '../fixtures/llms-full.txt'), 'utf8');
@@ -42,15 +42,15 @@ afterEach(async () => {
     await Promise.all(servers.splice(0).map((s) => s.close()));
 });
 
-const DEV_NAMES = ['qcli_docs_search', 'qcli_docs_read', 'qcli_api', 'qcli_scaffold_plugin'];
+const DEV_NAMES = ['qd_docs_search', 'qd_docs_read', 'qd_api', 'qd_scaffold_plugin'];
 
-describe('developer mode (no QCLI_URL)', () => {
+describe('developer mode (no QD_URL)', () => {
     it('lists only the dev tools and explains the mode', async () => {
         const p = await start({}, offline());
         const { tools } = await p.client.listTools();
         expect(tools.map((t) => t.name)).toEqual(DEV_NAMES);
         expect(p.client.getInstructions()).toContain('developer mode');
-        expect(p.client.getInstructions()).toContain('qcli_api');
+        expect(p.client.getInstructions()).toContain('qd_api');
         expect(p.client.getServerCapabilities()).toMatchObject({
             prompts: {},
             resources: {},
@@ -62,30 +62,30 @@ describe('developer mode (no QCLI_URL)', () => {
         const p = await start({}, offline());
         const search = await p.client.callTool({
             arguments: { limit: 2, query: 'reading input' },
-            name: 'qcli_docs_search',
+            name: 'qd_docs_search',
         });
         expect(text(search)).toContain('**Web plugins › Reading input**');
         expect(text(search)).toContain('source: https://cli.qodalis.com/llms-full.txt');
         const read = await p.client.callTool({
             arguments: { topic: 'Node.js processor' },
-            name: 'qcli_docs_read',
+            name: 'qd_docs_read',
         });
         expect(text(read)).toMatch(/^### Node\.js processor\n/);
         const both = await p.client.callTool({
             arguments: { topic: 'testing' },
-            name: 'qcli_docs_read',
+            name: 'qd_docs_read',
         });
         expect(text(both)).toContain('<!-- Web plugins › Testing -->');
         expect(text(both)).toContain('<!-- Server plugins › Testing -->');
         const missing = await p.client.callTool({
             arguments: { topic: 'kubernetes' },
-            name: 'qcli_docs_read',
+            name: 'qd_docs_read',
         });
         expect(missing.isError).toBe(true);
         expect(text(missing)).toContain('Available topics:');
         const none = await p.client.callTool({
             arguments: { query: 'kubernetes' },
-            name: 'qcli_docs_search',
+            name: 'qd_docs_search',
         });
         expect(text(none)).toContain('No topic matches "kubernetes"');
     });
@@ -94,7 +94,7 @@ describe('developer mode (no QCLI_URL)', () => {
         const p = await start({}, offline());
         const api = await p.client.callTool({
             arguments: { symbol: 'ICliCommandProcessor' },
-            name: 'qcli_api',
+            name: 'qd_api',
         });
         expect(api.isError).toBeFalsy();
         expect(text(api)).toContain(
@@ -103,21 +103,21 @@ describe('developer mode (no QCLI_URL)', () => {
         expect(text(api)).toContain('interface ICliCommandProcessor {');
         const unknown = await p.client.callTool({
             arguments: { symbol: 'Nope' },
-            name: 'qcli_api',
+            name: 'qd_api',
         });
         expect(unknown.isError).toBe(true);
-        const bad = await p.client.callTool({ arguments: { symbol: 'a b' }, name: 'qcli_api' });
+        const bad = await p.client.callTool({ arguments: { symbol: 'a b' }, name: 'qd_api' });
         expect(text(bad)).toMatch(/not an identifier/);
         const foreign = await p.client.callTool({
             arguments: { package: '@evil/left-pad', symbol: 'X' },
-            name: 'qcli_api',
+            name: 'qd_api',
         });
         expect(text(foreign)).toMatch(/not a @qodalis package/);
-        const missingArg = await p.client.callTool({ arguments: {}, name: 'qcli_api' });
+        const missingArg = await p.client.callTool({ arguments: {}, name: 'qd_api' });
         expect(text(missingArg)).toBe('Missing required argument "symbol".');
         const unpublished = await p.client.callTool({
             arguments: { package: 'cli-nope', symbol: 'X' },
-            name: 'qcli_api',
+            name: 'qd_api',
         });
         expect(text(unpublished)).toMatch(/^Could not load the declarations of @qodalis\/cli-nope/);
     });
@@ -128,14 +128,14 @@ describe('developer mode (no QCLI_URL)', () => {
         const dir = mkdtempSync(path.join(tmpdir(), 'mcp-cli-dev-'));
         const bad = await p.client.callTool({
             arguments: { directory: dir, name: 'Bad Name' },
-            name: 'qcli_scaffold_plugin',
+            name: 'qd_scaffold_plugin',
         });
         expect(bad.isError).toBe(true);
         expect(text(bad)).toMatch(/Invalid plugin name/);
         expect(runner).not.toHaveBeenCalled();
         const ok = await p.client.callTool({
             arguments: { description: 'Weather', directory: dir, name: 'weather' },
-            name: 'qcli_scaffold_plugin',
+            name: 'qd_scaffold_plugin',
         });
         expect(ok.isError).toBeFalsy();
         expect(runner).toHaveBeenCalledOnce();
@@ -153,15 +153,15 @@ describe('developer mode (no QCLI_URL)', () => {
         });
         const webText = (web.messages[0]!.content as { text: string }).text;
         expect(webText).toContain('Create a Qodalis web CLI plugin named "weather"');
-        expect(webText).toContain('qcli_scaffold_plugin');
-        expect(webText).toContain('qcli_api');
+        expect(webText).toContain('qd_scaffold_plugin');
+        expect(webText).toContain('qd_api');
         for (const language of ['node', 'dotnet', 'python', '.NET']) {
             const server = await p.client.getPrompt({
                 arguments: { command: 'weather', language },
                 name: 'create-server-command',
             });
             expect((server.messages[0]!.content as { text: string }).text).toContain(
-                'qcli_docs_read',
+                'qd_docs_read',
             );
         }
         await expect(
@@ -184,12 +184,12 @@ describe('developer mode (no QCLI_URL)', () => {
             mimeType: 'text/markdown',
             name: 'Overview › Architecture',
             title: 'Architecture',
-            uri: 'qcli-docs://overview/architecture',
+            uri: 'qd-docs://overview/architecture',
         });
-        const read = await p.client.readResource({ uri: 'qcli-docs://web-plugins/reading-input' });
+        const read = await p.client.readResource({ uri: 'qd-docs://web-plugins/reading-input' });
         expect(read.contents[0]).toMatchObject({ mimeType: 'text/markdown' });
         expect((read.contents[0] as { text: string }).text).toMatch(/^### Reading input/);
-        await expect(p.client.readResource({ uri: 'qcli-docs://nope/nope' })).rejects.toThrow(
+        await expect(p.client.readResource({ uri: 'qd-docs://nope/nope' })).rejects.toThrow(
             /Unknown resource/,
         );
         await expect(p.client.readResource({ uri: 'file:///etc/passwd' })).rejects.toThrow(
@@ -197,10 +197,10 @@ describe('developer mode (no QCLI_URL)', () => {
         );
     });
 
-    it('rejects unknown tools with a hint about QCLI_URL', async () => {
+    it('rejects unknown tools with a hint about QD_URL', async () => {
         const p = await start({}, offline());
         await expect(p.client.callTool({ arguments: {}, name: 'echo' })).rejects.toThrow(
-            /developer mode: set QCLI_URL/,
+            /developer mode: set QD_URL/,
         );
     });
 });
@@ -208,37 +208,33 @@ describe('developer mode (no QCLI_URL)', () => {
 describe('filters on the dev tools', () => {
     it('read-only mode hides and refuses the scaffold tool, and adapts the prompt', async () => {
         const runner = vi.fn<Runner>();
-        const p = await start({ QCLI_READ_ONLY: 'true' }, offline(runner));
+        const p = await start({ QD_READ_ONLY: 'true' }, offline(runner));
         const { tools } = await p.client.listTools();
-        expect(tools.map((t) => t.name)).toEqual([
-            'qcli_docs_search',
-            'qcli_docs_read',
-            'qcli_api',
-        ]);
+        expect(tools.map((t) => t.name)).toEqual(['qd_docs_search', 'qd_docs_read', 'qd_api']);
         await expect(
-            p.client.callTool({ arguments: { name: 'x' }, name: 'qcli_scaffold_plugin' }),
-        ).rejects.toThrow(/QCLI_READ_ONLY allows only read-only tools/);
+            p.client.callTool({ arguments: { name: 'x' }, name: 'qd_scaffold_plugin' }),
+        ).rejects.toThrow(/QD_READ_ONLY allows only read-only tools/);
         expect(runner).not.toHaveBeenCalled();
         const web = await p.client.getPrompt({
             arguments: { description: 'd', name: 'x' },
             name: 'create-web-plugin',
         });
         expect((web.messages[0]!.content as { text: string }).text).toContain(
-            'qcli_scaffold_plugin is not available in this session',
+            'qd_scaffold_plugin is not available in this session',
         );
     });
 
-    it('QCLI_TOOLS / QCLI_EXCLUDE apply to the dev tools too', async () => {
-        const p = await start({ QCLI_EXCLUDE: 'qcli_api', QCLI_TOOLS: 'qcli_*' }, offline());
+    it('QD_TOOLS / QD_EXCLUDE apply to the dev tools too', async () => {
+        const p = await start({ QD_EXCLUDE: 'qd_api', QD_TOOLS: 'qd_*' }, offline());
         const { tools } = await p.client.listTools();
         expect(tools.map((t) => t.name)).toEqual([
-            'qcli_docs_search',
-            'qcli_docs_read',
-            'qcli_scaffold_plugin',
+            'qd_docs_search',
+            'qd_docs_read',
+            'qd_scaffold_plugin',
         ]);
         await expect(
-            p.client.callTool({ arguments: { symbol: 'X' }, name: 'qcli_api' }),
-        ).rejects.toThrow(/excluded by QCLI_TOOLS \/ QCLI_EXCLUDE/);
+            p.client.callTool({ arguments: { symbol: 'X' }, name: 'qd_api' }),
+        ).rejects.toThrow(/excluded by QD_TOOLS \/ QD_EXCLUDE/);
     });
 });
 
@@ -246,7 +242,7 @@ describe('dev tools next to a server', () => {
     it('lists the dev tools first, then the server tools, and routes calls', async () => {
         const srv = await startFakeServer();
         servers.push(srv);
-        const p = await start({ QCLI_TOKEN: 'qcli_pat_valid', QCLI_URL: srv.url }, offline());
+        const p = await start({ QD_TOKEN: 'qd_pat_valid', QD_URL: srv.url }, offline());
         const { tools } = await p.client.listTools();
         expect(tools.map((t) => t.name)).toEqual([
             ...DEV_NAMES,
@@ -256,12 +252,12 @@ describe('dev tools next to a server', () => {
             'fs_delete',
         ]);
         expect(p.client.getInstructions()).toContain(`Qodalis CLI server at ${srv.url}`);
-        expect(p.client.getInstructions()).toContain('qcli_docs_search');
+        expect(p.client.getInstructions()).toContain('qd_docs_search');
         const echo = await p.client.callTool({ arguments: { value: 'hi' }, name: 'echo' });
         expect(text(echo)).toBe('echo: {"value":"hi"}');
         const docs = await p.client.callTool({
             arguments: { query: 'modules' },
-            name: 'qcli_docs_search',
+            name: 'qd_docs_search',
         });
         expect(docs.isError).toBeFalsy();
         expect(srv.state.calls.map((c) => c.name)).toEqual(['echo']);
@@ -271,7 +267,7 @@ describe('dev tools next to a server', () => {
         const closed = await startFakeServer();
         const url = closed.url;
         await closed.close();
-        const p = await start({ QCLI_TOKEN: 't', QCLI_URL: url }, offline());
+        const p = await start({ QD_TOKEN: 't', QD_URL: url }, offline());
         const { tools } = await p.client.listTools();
         expect(tools.map((t) => t.name)).toEqual(DEV_NAMES);
         expect(p.logs.some((l) => l.includes('listing the local tools only'))).toBe(true);
