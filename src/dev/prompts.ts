@@ -49,7 +49,7 @@ const SERVER_LANGUAGES = {
         docs: '.NET',
         label: '.NET',
         register:
-            'register it in Program.cs: `builder.Services.AddCli(cli => cli.AddProcessor<YourProcessor>())` (or group several in a module with `cli.AddModule(...)`)',
+            'register it in Program.cs: `builder.Services.AddQd(qd => qd.AddProcessor<YourProcessor>())` (or group several in a module with `qd.AddModule(...)`)',
         test: '`dotnet build` and `dotnet test`',
     },
     node: {
@@ -58,7 +58,7 @@ const SERVER_LANGUAGES = {
         docs: 'Node',
         label: 'Node.js',
         register:
-            'register it with the builder returned by createCliServer(): `builder.addProcessor(new YourProcessor())` (or `builder.addModule(...)`)',
+            'register it with the builder returned by createQdServer(): `builder.addProcessor(new YourProcessor())` (or `builder.addModule(...)`)',
         test: '`npm run build` and `npm test` (vitest)',
     },
     python: {
@@ -68,7 +68,7 @@ const SERVER_LANGUAGES = {
         docs: 'Python',
         label: 'Python',
         register:
-            'register it with the builder of create_cli_server(): `builder.add_processor(YourProcessor())` (or `builder.add_module(...)`)',
+            'register it with the builder of create_qd_server(): `builder.add_processor(YourProcessor())` (or `builder.add_module(...)`)',
         test: '`pytest`',
     },
 } as const;
@@ -146,7 +146,7 @@ const serverCommand = (args: Record<string, string> | undefined): GetPromptResul
                 'Steps (use the qd_* tools instead of guessing APIs):',
                 '',
                 `1. Read the guide: \`qd_docs_read\` with "${lang.docs}: minimal server processor" and "${lang.docs}: parameters, sub-commands and modules" (and "Recipe: a server command used from the browser terminal"). For a command that prints tables, statuses, sizes, dates or asks a question, also read "Rich output: output v2 (all servers)" and write the output method (typed columns, headings, callouts, confirm) instead of formatting strings; \`qd_docs_search\` "${lang.docs} structured output", "${lang.docs} permissions" or "${lang.docs} testing" when you need them. If a topic is not found, \`qd_docs_read\` lists the available ones.`,
-                '2. Find where the server is configured in this project (the createCliServer / AddCli / create_cli_server call) and how existing processors are organised; follow the same layout and naming. For a separate, publishable server plugin project use `qd_scaffold_plugin` with kind "server" and a platform (it runs `npx qodalis init --kind server`).',
+                '2. Find where the server is configured in this project (the createQdServer / AddQd / create_qd_server call) and how existing processors are organised; follow the same layout and naming. For a separate, publishable server plugin project use `qd_scaffold_plugin` with kind "server" and a platform (it runs `npx qodalis init --kind server`).',
                 `3. Create a processor class deriving from ${lang.base}: set command = "${command}", a description, parameters (name, type, required, description) and the version; implement ${lang.handler}. Use sub-processors for sub-commands.`,
                 `4. ${lang.register.charAt(0).toUpperCase()}${lang.register.slice(1)}.`,
                 `5. Add tests for the processor alongside the existing ones and run ${lang.test}; fix every failure.`,
