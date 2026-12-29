@@ -36,7 +36,13 @@ export { getPrompt, PROMPTS } from './dev/prompts.js';
 export { planScaffold, scaffoldPlugin, ScaffoldError, type ScaffoldPlan } from './dev/scaffold.js';
 export { DEV_TOOLS, DevTools, type DevToolsOptions } from './dev/tools.js';
 export { applyEnvFile, parseEnvFile } from './env-file.js';
-export { classify, RemoteError, type FailureKind } from './errors.js';
+export {
+    classify,
+    classifyWithProbe,
+    OLD_SERVER_MESSAGE,
+    RemoteError,
+    type FailureKind,
+} from './errors.js';
 export { isToolAllowed, matchesPattern, type RemoteTool } from './filters.js';
 export { createFetch, MCP_PATH, RemoteServer, TOOLS_TTL_MS, type RemoteOptions } from './remote.js';
 export {

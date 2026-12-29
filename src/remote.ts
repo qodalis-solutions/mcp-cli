@@ -10,6 +10,7 @@ import { Agent, fetch as undiciFetch } from 'undici';
 import { ConfigError, type Config } from './config.js';
 import {
     classify,
+    classifyWithProbe,
     httpStatus,
     isRetryableNetworkError,
     networkCode,
@@ -181,7 +182,7 @@ export class RemoteServer {
                     this.log(`connection lost (${networkCode(error)}); retrying once`);
                     continue;
                 }
-                throw classify(error, this.classifyContext());
+                throw await classifyWithProbe(error, this.classifyContext(), this.fetchFn);
             }
         }
     }

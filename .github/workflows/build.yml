@@ -30,6 +30,9 @@ jobs:
       - name: Check formatting
         run: npm run check-format
 
+      - name: Check for names from before the qd rename
+        run: npm run check-names
+
       - name: Build
         run: npm run build
 

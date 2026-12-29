@@ -171,3 +171,39 @@ export const classify = (error: unknown, ctx: ClassifyContext): RemoteError => {
         options,
     );
 };
+
+/** What the person is told when the server answers under the 3.0 names only. */
+export const OLD_SERVER_MESSAGE =
+    'This server is older than 3.1 (it serves MCP at /api/qcli/mcp, not /api/qd/mcp). Upgrade the server, or use @qodalis/mcp-cli 0.3.';
+
+/** The one request made to a server that does not know `/api/qd/mcp`, to tell "too old" from "MCP off". */
+const OLD_VERSIONS_PATH = '/api/qcli/versions';
+
+type ProbeFetch = (url: string, init?: { signal?: AbortSignal }) => Promise<{ status: number }>;
+
+/**
+ * Like {@link classify}, but a 404 from `/api/qd/mcp` is checked once against the 3.0 version
+ * endpoint: a server that answers there (200, or 401 when it needs a sign-in) is older than 3.1
+ * and must be upgraded; otherwise MCP is simply not enabled. Nothing else is asked of an old server.
+ */
+export const classifyWithProbe = async (
+    error: unknown,
+    ctx: ClassifyContext,
+    fetchFn: ProbeFetch,
+): Promise<RemoteError> => {
+    const classified = classify(error, ctx);
+    if (classified.kind !== 'not-enabled' || httpStatus(error) !== 404) {
+        return classified;
+    }
+    try {
+        const response = await fetchFn(`${ctx.url}${OLD_VERSIONS_PATH}`, {
+            signal: AbortSignal.timeout(ctx.connectionTimeoutMs),
+        });
+        if (response.status === 200 || response.status === 401) {
+            return new RemoteError('not-enabled', OLD_SERVER_MESSAGE, { cause: error });
+        }
+    } catch {
+        // unreachable or no answer: keep "MCP is not enabled"
+    }
+    return classified;
+};

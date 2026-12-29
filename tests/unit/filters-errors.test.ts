@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { classify, isToolAllowed, matchesPattern, RemoteError } from '../../src/index.js';
+import {
+    classify,
+    classifyWithProbe,
+    isToolAllowed,
+    matchesPattern,
+    OLD_SERVER_MESSAGE,
+    RemoteError,
+} from '../../src/index.js';
 import type { RemoteTool } from '../../src/index.js';
 
 const tool = (name: string, readOnly?: boolean): RemoteTool => ({
@@ -97,5 +104,57 @@ describe('classify', () => {
         const existing = new RemoteError('login', 'kept');
         expect(classify(existing, ctx)).toBe(existing);
         expect(classify(new Error('odd'), ctx).message).toBe('http://s: odd');
+    });
+});
+
+describe('classifyWithProbe', () => {
+    const ctx = {
+        auth: 'token' as const,
+        connectionTimeoutMs: 8000,
+        requestTimeoutMs: 60000,
+        url: 'http://s',
+    };
+    const notFound = Object.assign(new Error(''), { data: { text: '' }, status: 404 });
+    const answering = (status: number) => {
+        const urls: string[] = [];
+        return {
+            fetchFn: async (url: string) => {
+                urls.push(url);
+                return { status };
+            },
+            urls,
+        };
+    };
+
+    it.each([200, 401])(
+        'says the server is older than 3.1 when /api/qcli/versions answers %i',
+        async (status) => {
+            const { fetchFn, urls } = answering(status);
+            const error = await classifyWithProbe(notFound, ctx, fetchFn);
+            expect(error.message).toBe(OLD_SERVER_MESSAGE);
+            expect(error.message).toMatch(/older than 3\.1/);
+            expect(urls).toEqual(['http://s/api/qcli/versions']);
+        },
+    );
+
+    it('keeps "MCP is not enabled" when the old endpoint is absent too', async () => {
+        const { fetchFn } = answering(404);
+        expect((await classifyWithProbe(notFound, ctx, fetchFn)).message).toMatch(
+            /MCP is not enabled/,
+        );
+    });
+
+    it('keeps "MCP is not enabled" when the probe cannot connect', async () => {
+        const error = await classifyWithProbe(notFound, ctx, async () => {
+            throw new TypeError('fetch failed');
+        });
+        expect(error.message).toMatch(/MCP is not enabled/);
+    });
+
+    it('does not probe for other statuses', async () => {
+        const { fetchFn, urls } = answering(200);
+        const forbidden = Object.assign(new Error(''), { status: 403 });
+        expect((await classifyWithProbe(forbidden, ctx, fetchFn)).kind).toBe('forbidden');
+        expect(urls).toEqual([]);
     });
 });

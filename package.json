@@ -29,7 +29,8 @@
         "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"*.md\" \"vitest.config.ts\"",
         "check-format": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"vitest.config.ts\"",
         "prepublishOnly": "npm run clean && npm run build",
-        "sync-docs": "node scripts/sync-docs.mjs"
+        "sync-docs": "node scripts/sync-docs.mjs",
+        "check-names": "node scripts/check-names.mjs"
     },
     "keywords": [
         "mcp",

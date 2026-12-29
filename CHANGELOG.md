@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- When the server answers 404 on `/api/qd/mcp`, one request to `/api/qcli/versions` tells a server older than 3.1 ("upgrade the server") from one with MCP switched off.
+- `npm run check-names` fails on names from before the rename; the bundled guide is regenerated without them.
+
 ## [3.1.0] - 2026-12-29
 
 The version is now the one of the Qodalis packages (3.1.0): 0.3.x jumps to 3.1.0.
