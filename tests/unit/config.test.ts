@@ -28,18 +28,18 @@ describe('loadConfig', () => {
         });
     });
 
-    it('reads every setting, with the QODALIS_CLI_ alias', () => {
+    it('reads every setting', () => {
         const config = loadConfig({
-            QODALIS_CLI_URL: 'https://cli.example.com/base/',
-            QODALIS_CLI_TOKEN: 'qd_pat_x',
+            QD_URL: 'https://cli.example.com/base/',
+            QD_TOKEN: 'qd_pat_x',
             QD_READ_ONLY: 'yes',
             QD_TOOLS: 'fs_*, server_info',
-            QODALIS_CLI_EXCLUDE: 'fs_delete',
+            QD_EXCLUDE: 'fs_delete',
             QD_CONNECTION_TIMEOUT: '2000',
             QD_REQUEST_TIMEOUT: '5000',
             QD_TRUST_CERT: '1',
             QD_DEV_TOOLS: 'off',
-            QODALIS_CLI_DOCS_URL: 'http://localhost:4300/llms-full.txt',
+            QD_DOCS_URL: 'http://localhost:4300/llms-full.txt',
         });
         expect(config).toEqual({
             auth: { kind: 'token', token: 'qd_pat_x' },
@@ -55,7 +55,7 @@ describe('loadConfig', () => {
         });
     });
 
-    it('prefers QD_ over the alias', () => {
+    it('does not read the QODALIS_CLI_ alias', () => {
         expect(loadConfig({ QD_URL: 'http://a', QODALIS_CLI_URL: 'http://b' }).url).toBe(
             'http://a',
         );
@@ -163,6 +163,13 @@ describe('findOldVariables', () => {
             'QCLI_URL is no longer read; set QD_URL',
             'QCLI_TOKEN is no longer read; set QD_TOKEN',
             'QCLI_ENV_FILE is no longer read; set QD_ENV_FILE',
+        ]);
+    });
+
+    it('refuses the QODALIS_CLI_ alias the same way', () => {
+        expect(findOldVariables({ QODALIS_CLI_URL: 'http://a', QODALIS_CLI_TOKEN: 't' })).toEqual([
+            'QODALIS_CLI_URL is no longer read; set QD_URL',
+            'QODALIS_CLI_TOKEN is no longer read; set QD_TOKEN',
         ]);
     });
 

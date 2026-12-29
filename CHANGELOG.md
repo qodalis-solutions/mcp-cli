@@ -18,6 +18,7 @@ The version is now the one of the Qodalis packages (3.1.0): 0.3.x jumps to 3.1.0
   `TOKEN`, `USER`, `PASSWORD`, `READ_ONLY`, `TOOLS`, `EXCLUDE`, `CONNECTION_TIMEOUT`, `REQUEST_TIMEOUT`, `TRUST_CERT`,
   `ENV_FILE`, `DEV_TOOLS` and `DOCS_URL`. The old names are not read: when one is set (in the environment or in the
   `.env` file), the process exits with status 1 and prints one line per variable, `QCLI_X is no longer read; set QD_X`.
+- **The `QODALIS_CLI_*` alias is gone too**: a set `QODALIS_CLI_X` gets the same refusal line, `QODALIS_CLI_X is no longer read; set QD_X`.
 - **Tokens start with `qd_pat_`.** Create a new token (`token create` in the web CLI): `qcli_pat_...` tokens stop
   working with a 3.1 server.
 - **The tools are `qd_docs_search`, `qd_docs_read`, `qd_api` and `qd_scaffold_plugin`**, the docs resources use the
