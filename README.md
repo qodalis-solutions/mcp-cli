@@ -66,11 +66,11 @@ npx -y @qodalis/mcp-cli --help
 
 The server must have MCP enabled (default ports: .NET `8046`, Node `8047`, Python `8048`):
 
-| Server | Enable MCP                                     |
-| ------ | ---------------------------------------------- |
-| Node   | `createCliServer({ mcp: true })`               |
-| Python | `CliServerOptions(mcp=True)`                   |
-| .NET   | `builder.Services.AddCli(cli => cli.AddMcp())` |
+| Server | Enable MCP                                  |
+| ------ | ------------------------------------------- |
+| Node   | `createQdServer({ mcp: true })`             |
+| Python | `QdServerOptions(mcp=True)`                 |
+| .NET   | `builder.Services.AddQd(qd => qd.AddMcp())` |
 
 Each also takes options (tool allow/deny lists, a static token, instructions); see
 [MCP endpoint](https://cli.qodalis.com/docs/server-integration#mcp-endpoint).
