@@ -5,11 +5,11 @@ Thanks for helping improve `@qodalis/mcp-cli`.
 ## Layout
 
 ```
-src/config.ts     environment configuration (QCLI_* / QODALIS_CLI_*)
-src/env-file.ts   .env parser for --env-file / QCLI_ENV_FILE
+src/config.ts     environment configuration (QD_* / QODALIS_CLI_*)
+src/env-file.ts   .env parser for --env-file / QD_ENV_FILE
 src/remote.ts     connection to the server's MCP endpoint: sign-in, retry, tool-list cache
 src/errors.ts     turns HTTP / network failures into actionable messages
-src/filters.ts    read-only mode and the QCLI_TOOLS / QCLI_EXCLUDE lists
+src/filters.ts    read-only mode and the QD_TOOLS / QD_EXCLUDE lists
 src/server.ts     the local MCP server (tools/list, tools/call)
 src/cli.ts        the `mcp-cli` bin: args, env file, stdio, shutdown
 tests/helpers     a fake Qodalis CLI server (MCP endpoint + sessions API) and test wiring
@@ -35,14 +35,14 @@ npm run check-format
 Run the proxy from source against a server:
 
 ```bash
-cp .env.example .env    # edit QCLI_URL and the credentials
+cp .env.example .env    # edit QD_URL and the credentials
 npm run dev -- --env-file .env
 ```
 
 ## Tests
 
 - Everything runs against the in-process fake server in
-  `tests/helpers/fake-qcli-server.ts`; no real Qodalis server is needed.
+  `tests/helpers/fake-qd-server.ts`; no real Qodalis server is needed.
 - `tests/e2e` spawns `dist/src/cli.js`, so run `npm run build` first (the suite
   is skipped when the build is missing).
 - Coverage thresholds are enforced by `npm run test:coverage`.

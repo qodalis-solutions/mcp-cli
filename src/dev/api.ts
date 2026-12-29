@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 /**
- * `qcli_api`: TypeScript declarations of the published `@qodalis/*` packages, read from
+ * `qd_api`: TypeScript declarations of the published `@qodalis/*` packages, read from
  * the project's node_modules when installed there, otherwise from the npm registry
  * (`latest`) through a CDN, cached in memory and in a temp directory.
  */
@@ -506,19 +506,19 @@ export class ApiSource {
     }
 }
 
-/** Markdown answer for `qcli_api`. */
+/** Markdown answer for `qd_api`. */
 export const formatLookup = (symbol: string, lookup: ApiLookup): string => {
     const { types } = lookup;
     const origin = `${types.package}@${types.version} from ${types.source}`;
     if (lookup.declarations.length === 0) {
         const hint = lookup.suggestions.length
             ? `Similar names: ${lookup.suggestions.join(', ')}.`
-            : 'Search the docs with qcli_docs_search, or try package "@qodalis/cli".';
+            : 'Search the docs with qd_docs_search, or try package "@qodalis/cli".';
         return `No declaration named "${symbol}" in ${origin}. ${hint}`;
     }
     const blocks = lookup.declarations.map((d) => `\`\`\`ts\n// ${d.file}\n${d.text}\n\`\`\``);
     const related = lookup.related.length
-        ? `\n\nRelated declarations (look up with qcli_api): ${lookup.related.join(', ')}`
+        ? `\n\nRelated declarations (look up with qd_api): ${lookup.related.join(', ')}`
         : '';
     return `# ${symbol}\n\n${origin}\n\n${blocks.join('\n\n')}${related}`;
 };

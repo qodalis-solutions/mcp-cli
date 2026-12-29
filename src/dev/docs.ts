@@ -229,7 +229,7 @@ export type ReadResult =
  * resource path; a whole `## ` section by its heading; else a unique partial match.
  */
 export const readDocs = (docs: Docs, query: string): ReadResult => {
-    const wanted = normalize(query.replace(/^qcli-docs:\/\//, ''));
+    const wanted = normalize(query.replace(/^qd-docs:\/\//, ''));
     if (!wanted) {
         return { kind: 'not-found' };
     }

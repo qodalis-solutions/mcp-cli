@@ -4,6 +4,7 @@ export {
     DEFAULT_DOCS_URL,
     describeConfig,
     ENV_FILE_VARIABLES,
+    findOldVariables,
     loadConfig,
     names,
     normalizeUrl,

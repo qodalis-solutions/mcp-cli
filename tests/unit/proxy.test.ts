@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_TOOLS, startFakeServer, type FakeServer } from '../helpers/fake-qcli-server.js';
+import { DEFAULT_TOOLS, startFakeServer, type FakeServer } from '../helpers/fake-qd-server.js';
 import { startProxy, text, type Proxy } from '../helpers/proxy.js';
 
 let srv: FakeServer;
@@ -18,7 +18,7 @@ afterEach(async () => {
     await srv.close();
 });
 
-const tokenEnv = () => ({ QCLI_TOKEN: 'qcli_pat_valid', QCLI_URL: srv.url });
+const tokenEnv = () => ({ QD_TOKEN: 'qd_pat_valid', QD_URL: srv.url });
 
 describe('passthrough', () => {
     it('lists the remote tools unchanged', async () => {
@@ -26,7 +26,7 @@ describe('passthrough', () => {
         const { tools } = await p.client.listTools();
         expect(tools).toEqual(DEFAULT_TOOLS);
         expect(srv.state.requests.find((r) => r.rpc === 'tools/list')?.auth).toBe(
-            'Bearer qcli_pat_valid',
+            'Bearer qd_pat_valid',
         );
     });
 
@@ -82,14 +82,14 @@ describe('passthrough', () => {
 
 describe('client-side filters', () => {
     it('read-only mode lists and allows only readOnlyHint tools', async () => {
-        const p = await proxy({ ...tokenEnv(), QCLI_READ_ONLY: 'true' });
+        const p = await proxy({ ...tokenEnv(), QD_READ_ONLY: 'true' });
         const { tools } = await p.client.listTools();
         expect(tools.map((t) => t.name)).toEqual(['server_info', 'fs_list']);
         await expect(
             p.client.callTool({ arguments: { path: '/' }, name: 'fs_delete' }),
         ).rejects.toMatchObject({
             code: -32602,
-            message: expect.stringContaining('QCLI_READ_ONLY allows only read-only tools'),
+            message: expect.stringContaining('QD_READ_ONLY allows only read-only tools'),
         });
         expect(srv.state.calls).toHaveLength(0);
         expect(
@@ -97,35 +97,33 @@ describe('client-side filters', () => {
         ).toContain('fs_list');
     });
 
-    it('applies QCLI_TOOLS and QCLI_EXCLUDE', async () => {
+    it('applies QD_TOOLS and QD_EXCLUDE', async () => {
         const p = await proxy({
             ...tokenEnv(),
-            QCLI_EXCLUDE: 'fs_delete',
-            QCLI_TOOLS: 'fs_*,server_info',
+            QD_EXCLUDE: 'fs_delete',
+            QD_TOOLS: 'fs_*,server_info',
         });
         const { tools } = await p.client.listTools();
         expect(tools.map((t) => t.name)).toEqual(['server_info', 'fs_list']);
         await expect(
             p.client.callTool({ arguments: { value: 'x' }, name: 'echo' }),
         ).rejects.toMatchObject({
-            message: expect.stringContaining('excluded by QCLI_TOOLS / QCLI_EXCLUDE'),
+            message: expect.stringContaining('excluded by QD_TOOLS / QD_EXCLUDE'),
         });
     });
 });
 
 describe('authentication', () => {
     it('a rejected token gives a clear tool error', async () => {
-        const p = await proxy({ QCLI_TOKEN: 'qcli_pat_revoked', QCLI_URL: srv.url });
+        const p = await proxy({ QD_TOKEN: 'qd_pat_revoked', QD_URL: srv.url });
         const result = await p.client.callTool({ arguments: { value: 'x' }, name: 'echo' });
         expect(result.isError).toBe(true);
-        expect(text(result)).toMatch(/answered 401.*QCLI_TOKEN is wrong, expired or revoked/);
-        await expect(p.client.listTools()).rejects.toThrow(
-            /QCLI_TOKEN is wrong, expired or revoked/,
-        );
+        expect(text(result)).toMatch(/answered 401.*QD_TOKEN is wrong, expired or revoked/);
+        await expect(p.client.listTools()).rejects.toThrow(/QD_TOKEN is wrong, expired or revoked/);
     });
 
-    it('signs in with QCLI_USER / QCLI_PASSWORD and again after a 401', async () => {
-        const p = await proxy({ QCLI_PASSWORD: 'secret', QCLI_URL: srv.url, QCLI_USER: 'root' });
+    it('signs in with QD_USER / QD_PASSWORD and again after a 401', async () => {
+        const p = await proxy({ QD_PASSWORD: 'secret', QD_URL: srv.url, QD_USER: 'root' });
         expect(
             text(await p.client.callTool({ arguments: { value: '1' }, name: 'echo' })),
         ).toContain('"1"');
@@ -143,14 +141,12 @@ describe('authentication', () => {
     });
 
     it('wrong credentials are reported without retry loops', async () => {
-        const p = await proxy({ QCLI_PASSWORD: 'wrong', QCLI_URL: srv.url, QCLI_USER: 'root' });
+        const p = await proxy({ QD_PASSWORD: 'wrong', QD_URL: srv.url, QD_USER: 'root' });
         const result = await p.client.callTool({ arguments: { value: 'x' }, name: 'echo' });
         expect(text(result)).toBe(
-            `${srv.url} rejected QCLI_USER / QCLI_PASSWORD for "root" (401: invalid credentials).`,
+            `${srv.url} rejected QD_USER / QD_PASSWORD for "root" (401: invalid credentials).`,
         );
-        expect(srv.state.requests.filter((r) => r.path === '/api/v1/qcli/sessions')).toHaveLength(
-            1,
-        );
+        expect(srv.state.requests.filter((r) => r.path === '/api/v1/qd/sessions')).toHaveLength(1);
     });
 });
 
@@ -158,7 +154,7 @@ describe('resilience', () => {
     it('retries once when the connection drops, then succeeds', async () => {
         let failNext = false;
         const flaky = async (url: string | URL, init?: RequestInit): Promise<Response> => {
-            if (failNext && String(url).endsWith('/api/qcli/mcp')) {
+            if (failNext && String(url).endsWith('/api/qd/mcp')) {
                 failNext = false;
                 throw new TypeError('fetch failed', {
                     cause: Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }),
@@ -178,12 +174,12 @@ describe('resilience', () => {
         const url = srv.url;
         await srv.close();
         srv = await startFakeServer(); // keep afterEach happy
-        const p = await proxy({ QCLI_TOKEN: 't', QCLI_URL: url });
+        const p = await proxy({ QD_TOKEN: 't', QD_URL: url });
         const started = Date.now();
         const result = await p.client.callTool({ arguments: { value: 'x' }, name: 'echo' });
         expect(Date.now() - started).toBeLessThan(3000);
         expect(result.isError).toBe(true);
-        expect(text(result)).toBe(`Cannot reach ${url} (ECONNREFUSED). Check QCLI_URL / VPN.`);
+        expect(text(result)).toBe(`Cannot reach ${url} (ECONNREFUSED). Check QD_URL / VPN.`);
         expect(p.logs).toContain('connection lost (ECONNREFUSED); retrying once');
     });
 
@@ -192,7 +188,7 @@ describe('resilience', () => {
         const p = await proxy(tokenEnv());
         const result = await p.client.callTool({ arguments: { value: 'x' }, name: 'echo' });
         expect(text(result)).toBe(
-            `MCP is not enabled on this server (enable the mcp option): 404 from ${srv.url}/api/qcli/mcp.`,
+            `MCP is not enabled on this server (enable the mcp option): 404 from ${srv.url}/api/qd/mcp.`,
         );
         srv.state.mcpEnabled = true;
         const ok = await p.client.callTool({ arguments: { value: 'y' }, name: 'echo' });
@@ -201,18 +197,13 @@ describe('resilience', () => {
 
     it('a request timeout is reported, not retried', async () => {
         const slow = async (url: string | URL, init?: RequestInit): Promise<Response> => {
-            if (
-                String(url).endsWith('/api/qcli/mcp') &&
-                String(init?.body).includes('tools/call')
-            ) {
+            if (String(url).endsWith('/api/qd/mcp') && String(init?.body).includes('tools/call')) {
                 await new Promise((resolve) => setTimeout(resolve, 500));
             }
             return fetch(url, init);
         };
-        const p = await proxy({ ...tokenEnv(), QCLI_REQUEST_TIMEOUT: '100' }, { fetch: slow });
+        const p = await proxy({ ...tokenEnv(), QD_REQUEST_TIMEOUT: '100' }, { fetch: slow });
         const result = await p.client.callTool({ arguments: { value: 'x' }, name: 'echo' });
-        expect(text(result)).toBe(
-            `${srv.url} did not answer within 100 ms (QCLI_REQUEST_TIMEOUT).`,
-        );
+        expect(text(result)).toBe(`${srv.url} did not answer within 100 ms (QD_REQUEST_TIMEOUT).`);
     });
 });

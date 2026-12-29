@@ -16,9 +16,9 @@ export type FakeServerState = {
     tokens: Set<string>;
     /** Users that may sign in: name -> password */
     users: Map<string, string>;
-    /** Session tokens issued by POST /api/v1/qcli/sessions */
+    /** Session tokens issued by POST /api/v1/qd/sessions */
     sessions: Set<string>;
-    /** false: /api/qcli/mcp answers 404 */
+    /** false: /api/qd/mcp answers 404 */
     mcpEnabled: boolean;
     /** Requests seen (method, path, Authorization header, JSON-RPC method) */
     requests: Array<{ auth: string | undefined; method: string; path: string; rpc?: string }>;
@@ -86,7 +86,7 @@ export const startFakeServer = async (
         mcpEnabled: true,
         requests: [],
         sessions: new Set(),
-        tokens: new Set(options.tokens ?? ['qcli_pat_valid']),
+        tokens: new Set(options.tokens ?? ['qd_pat_valid']),
         tools: options.tools ?? DEFAULT_TOOLS,
         users: new Map([['root', 'secret']]),
     };
@@ -108,7 +108,7 @@ export const startFakeServer = async (
                             msg.params?.protocolVersion === '2025-03-26'
                                 ? '2025-03-26'
                                 : '2025-06-18',
-                        serverInfo: { name: 'qodalis-cli-server', version: '1.0.0-beta.7' },
+                        serverInfo: { name: 'qodalis-server', version: '1.0.0-beta.7' },
                     },
                 };
             case 'ping':
@@ -158,7 +158,7 @@ export const startFakeServer = async (
             }
             state.requests.push({ auth, method: req.method ?? '', path, rpc: body?.method });
 
-            if (path === '/api/qcli/mcp') {
+            if (path === '/api/qd/mcp') {
                 if (!state.mcpEnabled) return send(res, 404, { error: 'not found' });
                 if (req.method !== 'POST') {
                     res.setHeader('Allow', 'POST');
@@ -177,7 +177,7 @@ export const startFakeServer = async (
                 if (body.id === undefined) return send(res, 202);
                 return send(res, 200, { id: body.id, jsonrpc: '2.0', ...handleRpc(body) });
             }
-            if (path === '/api/v1/qcli/sessions' && req.method === 'POST') {
+            if (path === '/api/v1/qd/sessions' && req.method === 'POST') {
                 if (state.users.get(body?.username) !== body?.password) {
                     return send(res, 401, { error: 'invalid credentials' });
                 }

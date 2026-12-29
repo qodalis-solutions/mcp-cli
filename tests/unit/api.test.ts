@@ -80,7 +80,7 @@ describe('lookupSymbol', () => {
         expect(text).toContain('@qodalis/cli-core@9.9.9 from test');
         expect(text).toContain('```ts\n// index.d.ts\n/**');
         expect(text).toContain(
-            'Related declarations (look up with qcli_api): CliProcessCommand, ICliExecutionContext',
+            'Related declarations (look up with qd_api): CliProcessCommand, ICliExecutionContext',
         );
     });
 
@@ -97,7 +97,7 @@ describe('lookupSymbol', () => {
         expect(formatLookup('CommandProcessor', lookup)).toBe(
             'No declaration named "CommandProcessor" in @qodalis/cli-core@9.9.9 from test. Similar names: ICliCommandProcessor.',
         );
-        expect(formatLookup('Zzz', lookupSymbol(types(), 'Zzz'))).toMatch(/qcli_docs_search/);
+        expect(formatLookup('Zzz', lookupSymbol(types(), 'Zzz'))).toMatch(/qd_docs_search/);
     });
 });
 

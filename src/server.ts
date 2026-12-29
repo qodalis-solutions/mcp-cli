@@ -45,7 +45,7 @@ export const buildInstructions = (config: Config, dev = config.devTools): string
             : ['Qodalis CLI plugin-development tools (developer mode: no server is configured).']),
         ...(dev
             ? [
-                  'To build Qodalis CLI plugins (web terminal commands, or Node/.NET/Python server commands): search the guide with qcli_docs_search, read a topic with qcli_docs_read, get exact TypeScript declarations with qcli_api (e.g. ICliCommandProcessor, ICliExecutionContext, ICliModule) instead of guessing, and create a plugin project with qcli_scaffold_plugin. The prompts create-web-plugin and create-server-command walk through the whole task.',
+                  'To build Qodalis CLI plugins (web terminal commands, or Node/.NET/Python server commands): search the guide with qd_docs_search, read a topic with qd_docs_read, get exact TypeScript declarations with qd_api (e.g. ICliCommandProcessor, ICliExecutionContext, ICliModule) instead of guessing, and create a plugin project with qd_scaffold_plugin. The prompts create-web-plugin and create-server-command walk through the whole task.',
               ]
             : []),
     ].join('\n');
@@ -58,8 +58,8 @@ const errorResult = (message: string): CallToolResult => ({
 /** Why a tool the server knows is hidden by the client-side settings. */
 const hiddenReason = (tool: RemoteTool, config: Config): string =>
     config.readOnly && tool.annotations?.readOnlyHint !== true
-        ? `Tool ${tool.name} is not available: QCLI_READ_ONLY allows only read-only tools.`
-        : `Tool ${tool.name} is not available: excluded by QCLI_TOOLS / QCLI_EXCLUDE.`;
+        ? `Tool ${tool.name} is not available: QD_READ_ONLY allows only read-only tools.`
+        : `Tool ${tool.name} is not available: excluded by QD_TOOLS / QD_EXCLUDE.`;
 
 export type ProxyServerOptions = {
     /** Plugin-development tools, prompts and docs resources served locally */
@@ -75,9 +75,9 @@ const asProtocolError = (error: unknown): ProtocolError =>
 /**
  * The local MCP server Claude Code talks to over stdio: `tools/list` returns the
  * remote tools (unchanged) that pass the client-side filters, `tools/call` is forwarded.
- * With `options.dev` it also serves the `qcli_*` plugin-development tools (listed
+ * With `options.dev` it also serves the `qd_*` plugin-development tools (listed
  * first, same filters), the prompts and the docs topics as resources; without a
- * `remote` (no QCLI_URL) it serves only those.
+ * `remote` (no QD_URL) it serves only those.
  */
 export const createProxyServer = (
     remote: RemoteServer | undefined,
@@ -133,7 +133,7 @@ export const createProxyServer = (
         if (!remote) {
             throw new ProtocolError(
                 INVALID_PARAMS,
-                `Unknown tool: ${params.name} (developer mode: set QCLI_URL to use a server's tools).`,
+                `Unknown tool: ${params.name} (developer mode: set QD_URL to use a server's tools).`,
             );
         }
         try {

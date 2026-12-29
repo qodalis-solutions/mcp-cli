@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Refreshes the bundled docs snapshot (docs/llms-full.txt) that qcli_docs_* fall back to
+// Refreshes the bundled docs snapshot (docs/llms-full.txt) that qd_docs_* fall back to
 // offline. Source, first match wins:
 //   npm run sync-docs -- <file-or-url>
-//   a web-cli checkout (QCLI_WEB_CLI_DIR, default ../web-cli): generated with its
+//   a web-cli checkout (QD_WEB_CLI_DIR, default ../web-cli): generated with its
 //   tools/build-llms.js (the file is git-ignored there), or a previous build
 //   in apps/docs/src/static
-//   QCLI_DOCS_URL, else https://cli.qodalis.com/llms-full.txt
+//   QD_DOCS_URL, else https://cli.qodalis.com/llms-full.txt
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const TITLE = '# Qodalis CLI plugin development';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const target = path.join(root, 'docs', 'llms-full.txt');
-const webCli = path.resolve(process.env.QCLI_WEB_CLI_DIR ?? path.join(root, '..', 'web-cli'));
+const webCli = path.resolve(process.env.QD_WEB_CLI_DIR ?? path.join(root, '..', 'web-cli'));
 const siblings = ['apps/docs/src/static/llms-full.txt'].map((p) => path.join(webCli, p));
 
 /** Runs web-cli's generator into a temp dir; undefined when the checkout has none. */
@@ -24,7 +24,7 @@ const generate = () => {
     if (!existsSync(generator)) {
         return undefined;
     }
-    const out = mkdtempSync(path.join(tmpdir(), 'qcli-llms-'));
+    const out = mkdtempSync(path.join(tmpdir(), 'qd-llms-'));
     process.on('exit', () => rmSync(out, { force: true, recursive: true }));
     execFileSync(process.execPath, [generator, out], { cwd: webCli, stdio: 'inherit' });
     return path.join(out, 'llms-full.txt');
@@ -45,7 +45,7 @@ const source =
     process.argv[2] ??
     generate() ??
     siblings.find((p) => existsSync(p)) ??
-    process.env.QCLI_DOCS_URL ??
+    process.env.QD_DOCS_URL ??
     'https://cli.qodalis.com/llms-full.txt';
 
 try {
