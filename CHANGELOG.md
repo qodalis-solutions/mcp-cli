@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-30
+
+This version is released so every Qodalis package keeps one version (3.2.0 adds a setup wizard for Plugin store plugins in the servers and Qodalis Console). Changes in this package:
+
 ### Changed
 
 - **`qd_scaffold_plugin` no longer falls back to `@qodalis/create-cli-plugin`.** That package was removed in web-cli 3.0.
@@ -13,6 +17,7 @@ All notable changes to this project are documented here. The format follows
   server) naming the command that was run, and nothing is created.
 - The bundled plugin guide is refreshed from web-cli (the `@qodalis/cli-panel` peer dependency of the wrappers, secret
   parameters, `bootCliModule` with two terminals on a page).
+- The bundled plugin guide has the setup wizard section for Plugin store plugins (all servers).
 
 ## [3.1.1] - 2026-12-30
 
