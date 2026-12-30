@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **`qd_scaffold_plugin` no longer falls back to `@qodalis/create-cli-plugin`.** That package was removed in web-cli 3.0.
+  When the `qodalis` package cannot be resolved from npm, the tool returns one error for every kind (web, console and
+  server) naming the command that was run, and nothing is created.
+- The bundled plugin guide is refreshed from web-cli (the `@qodalis/cli-panel` peer dependency of the wrappers, secret
+  parameters, `bootCliModule` with two terminals on a page).
+
 ## [3.1.1] - 2026-12-30
 
 This version has no changes of its own. It is released so every Qodalis package keeps one version, together with a Node server fix for a crash in the secrets routes.

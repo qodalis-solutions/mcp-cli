@@ -5,13 +5,10 @@ import path from 'node:path';
 /**
  * `qd_scaffold_plugin`: runs `qodalis init` (the `qd` tool) non-interactively. For a web
  * plugin inside a web-cli checkout it creates `packages/plugins/<name>`; anywhere else a
- * standalone `qodalis-cli-<name>` project (and installs its dependencies). Console and
- * server plugins need `qodalis`. If `qodalis` cannot be resolved, web plugins fall back to
- * the old `@qodalis/create-cli-plugin`.
+ * standalone `qodalis-cli-<name>` project (and installs its dependencies). If `qodalis`
+ * cannot be resolved from npm, nothing is created and the call fails with one error.
  */
 export const SCAFFOLD_PACKAGE = 'qodalis@latest';
-/** Used only when `qodalis` cannot be resolved (web plugins only). */
-export const LEGACY_SCAFFOLD_PACKAGE = '@qodalis/create-cli-plugin@latest';
 export const PLUGIN_KINDS = ['web', 'console', 'server'] as const;
 export const SERVER_PLATFORMS = ['node', 'python', 'dotnet'] as const;
 export type PluginKind = (typeof PLUGIN_KINDS)[number];
@@ -42,8 +39,6 @@ export type ScaffoldPlan = {
     args: string[];
     cwd: string;
     kind: PluginKind;
-    /** `npx` arguments of the old create-cli-plugin, for the fallback (web only) */
-    legacyArgs: string[] | undefined;
     monorepo: string | undefined;
     name: string;
     processorName: string;
@@ -64,7 +59,7 @@ const toPascalCase = (name: string): string =>
         .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
         .join('');
 
-/** The web-cli monorepo root above `dir` (same rule as create-cli-plugin), if any. */
+/** The web-cli monorepo root above `dir` (the rule `qd init` uses), if any. */
 export const detectMonorepo = (dir: string): string | undefined => {
     let current = path.resolve(dir);
     for (;;) {
@@ -220,21 +215,7 @@ export const planScaffold = (input: ScaffoldArgs, cwd = process.cwd()): Scaffold
     if (platforms.length > 0) {
         args.push('--platform', platforms.join(','));
     }
-    let legacyArgs: string[] | undefined;
-    if (web && !scope && !packageName) {
-        legacyArgs = [
-            '-y',
-            LEGACY_SCAFFOLD_PACKAGE,
-            '--name',
-            name,
-            '--processor-name',
-            processorName,
-        ];
-        if (description) {
-            legacyArgs.push('--description', description);
-        }
-    }
-    return { args, cwd: dir, kind, legacyArgs, monorepo, name, processorName, target };
+    return { args, cwd: dir, kind, monorepo, name, processorName, target };
 };
 
 export type RunResult = { code: number | null; output: string; timedOut: boolean };
@@ -359,7 +340,7 @@ export const scaffoldPlugin = async (
     const before = topLevel(plan.cwd);
     const exec = (args: string[]): Promise<RunResult> =>
         run('npx', args, { cwd: plan.cwd, signal: options.signal, timeoutMs });
-    let args = plan.args;
+    const args = plan.args;
     let result = await exec(args);
     let note = '';
     const createdSomething = (): boolean =>
@@ -372,15 +353,10 @@ export const scaffoldPlugin = async (
         qodalisMissing(result.output) &&
         !createdSomething()
     ) {
-        if (!plan.legacyArgs) {
-            return {
-                isError: true,
-                text: `Scaffolding a ${plan.kind} plugin${plan.kind === 'web' ? ' with a custom scope or package' : ''} needs the \`qodalis\` package (\`npx qodalis init\`, the qd tool), which could not be resolved from npm. Only a plain web plugin can be scaffolded until it is.`,
-            };
-        }
-        args = plan.legacyArgs;
-        note = `\`qodalis\` is not resolvable from npm; scaffolded with the older ${LEGACY_SCAFFOLD_PACKAGE} instead (once \`qodalis\` is out, use \`npx qodalis init\`).\n\n`;
-        result = await exec(args);
+        return {
+            isError: true,
+            text: `The \`qodalis\` package could not be resolved from npm (check the registry, network or proxy), so nothing was created. Command run: \`npx ${plan.args.join(' ')}\` (in ${plan.cwd}).`,
+        };
     }
     const command = `npx ${args.join(' ')}`;
     // qd writes the project first and installs after: a failed install (EINSTALL) leaves a usable project.
