@@ -35,16 +35,6 @@ describe('planScaffold', () => {
             ],
             cwd: dir,
             kind: 'web',
-            legacyArgs: [
-                '-y',
-                '@qodalis/create-cli-plugin@latest',
-                '--name',
-                'weather',
-                '--processor-name',
-                'Weather',
-                '--description',
-                'Weather forecasts',
-            ],
             monorepo: undefined,
             name: 'weather',
             processorName: 'Weather',
@@ -81,7 +71,6 @@ describe('planScaffold', () => {
         ]);
         const pkg = planScaffold({ name: 'weather', package: '@acme/cli-weather' }, dir);
         expect(pkg.args.slice(-2)).toEqual(['--package', '@acme/cli-weather']);
-        expect(pkg.legacyArgs).toBeUndefined();
         const server = planScaffold(
             { description: 'Dice', kind: 'server', name: 'dice', platform: ['node', 'python'] },
             dir,
@@ -99,7 +88,6 @@ describe('planScaffold', () => {
             '--platform',
             'node,python',
         ]);
-        expect(server.legacyArgs).toBeUndefined();
         expect(server.target).toBeUndefined();
         expect(
             planScaffold({ kind: 'server', name: 'dice', platform: 'node, dotnet' }, dir).args,
@@ -215,50 +203,31 @@ describe('scaffoldPlugin', () => {
         expect(result.text.endsWith('Done!')).toBe(true);
     });
 
-    it('falls back to create-cli-plugin when qodalis cannot be resolved', async () => {
+    it('returns one error, creating nothing, when qodalis cannot be resolved', async () => {
         const dir = tempDir();
-        const plan = planScaffold({ name: 'weather' }, dir);
-        const runner = vi.fn<Runner>(async (_c, args, options) => {
-            if (args.includes('qodalis@latest')) {
-                return {
-                    code: 1,
-                    output: 'npm error code E404\nnpm error 404 Not Found - GET https://registry.npmjs.org/qodalis',
-                    timedOut: false,
-                };
-            }
-            mkdirSync(path.join(options.cwd, 'qodalis-cli-weather'), { recursive: true });
-            writeFileSync(path.join(options.cwd, 'qodalis-cli-weather', 'package.json'), '{}');
-            return { code: 0, output: 'Done!', timedOut: false };
-        });
-        const result = await scaffoldPlugin(plan, { runner });
-        expect(runner).toHaveBeenCalledTimes(2);
-        expect(runner.mock.calls[1]![1]).toEqual(plan.legacyArgs);
-        expect(result.isError).toBe(false);
-        expect(result.text).toContain('not resolvable from npm');
-        expect(result.text).toContain('@qodalis/create-cli-plugin@latest --name weather');
+        const missing = vi.fn<Runner>(async () => ({
+            code: 1,
+            output: 'npm error code E404\nnpm error 404 Not Found - GET https://registry.npmjs.org/qodalis',
+            timedOut: false,
+        }));
+        for (const kind of ['web', 'console', 'server']) {
+            const plan = planScaffold({ kind, name: 'weather' }, dir);
+            const result = await scaffoldPlugin(plan, { runner: missing });
+            expect(result.isError).toBe(true);
+            expect(result.text).toContain('`qodalis` package could not be resolved from npm');
+            expect(result.text).toContain('nothing was created');
+            expect(result.text).toContain(`npx ${plan.args.join(' ')}`);
+            expect(result.text).not.toContain('create-cli-plugin');
+        }
+        expect(missing).toHaveBeenCalledTimes(3);
     });
 
-    it('does not fall back for other failures, and errors for console and server', async () => {
+    it('reports other failures with the command and output', async () => {
         const dir = tempDir();
         const webPlan = planScaffold({ name: 'weather' }, dir);
         const boom = vi.fn<Runner>(async () => ({ code: 1, output: 'EACCES', timedOut: false }));
         expect((await scaffoldPlugin(webPlan, { runner: boom })).isError).toBe(true);
         expect(boom).toHaveBeenCalledOnce();
-        const missing = vi.fn<Runner>(async () => ({
-            code: 1,
-            output: 'npm error 404 Not Found - GET https://registry.npmjs.org/qodalis - Not found',
-            timedOut: false,
-        }));
-        for (const kind of ['console', 'server']) {
-            const result = await scaffoldPlugin(planScaffold({ kind, name: 'x' }, dir), {
-                runner: missing,
-            });
-            expect(result.isError).toBe(true);
-            expect(result.text).toMatch(
-                /needs the `qodalis` package.*could not be resolved from npm/,
-            );
-        }
-        expect(missing).toHaveBeenCalledTimes(2);
     });
 
     it('matches only a 404 for the qodalis package itself', () => {
