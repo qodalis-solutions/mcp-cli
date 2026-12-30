@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-30
+
+This version has no changes of its own. It is released so every Qodalis package keeps one version, together with a Node server fix for a crash in the secrets routes.
+
 ## [3.1.0] - 2026-12-30
 
 The version is now the one of the Qodalis packages (3.1.0): 0.3.x jumps to 3.1.0.
