@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-30
+
+This version is released so every Qodalis package keeps one version (3.3.0 adds the `logs-seq` plugin for the Node and Python servers, and a Docker plugin fix). Changes in this package:
+
+### Changed
+
+- The bundled plugin guide mentions the `logs-seq` plugin of the Node and Python servers.
+
 ## [3.2.0] - 2026-12-30
 
 This version is released so every Qodalis package keeps one version (3.2.0 adds a setup wizard for Plugin store plugins in the servers and Qodalis Console). Changes in this package:
