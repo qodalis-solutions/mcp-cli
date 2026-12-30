@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.1.2] - 2026-12-30
+
+A version release: 3.1.2, released together with the other Qodalis packages at 3.1.2. It carries the changes below, which were on `develop` after 3.1.1.
+
 ### Changed
 
 - **`qd_scaffold_plugin` no longer falls back to `@qodalis/create-cli-plugin`.** That package was removed in web-cli 3.0.
