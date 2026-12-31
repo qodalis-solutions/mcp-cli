@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-31
+
+This version is released so every Qodalis package keeps one version. The bundled AI guide (`docs/llms-full.txt`) is refreshed from web-cli 3.5.0. No other changes in this package.
+
 ## [3.4.0] - 2026-12-31
 
 This version is released so every Qodalis package keeps one version. It has no changes of its own in this package.
